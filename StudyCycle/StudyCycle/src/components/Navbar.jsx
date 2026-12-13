@@ -1,0 +1,99 @@
+
+import {
+  BookOpen,
+  Home,
+  Compass,
+  PlusCircle,
+  MessageCircle,
+  UserRound,
+  ShoppingCart
+} from "lucide-react";
+
+function Navbar({ currentPage, setCurrentPage }) {
+  const navItems = [
+    { name: "Home", icon: Home },
+    { name: "Browse", icon: Compass },
+    { name: "Sell", icon: PlusCircle },
+    { name: "Messages", icon: MessageCircle },
+    { name: "Profile", icon: UserRound }
+  ];
+
+  return (
+    <>
+      {/* Desktop Navbar */}
+      <nav className="hidden md:flex items-center justify-between px-10 py-5 bg-white border-b border-gray-100">
+
+        <h1
+          onClick={() => setCurrentPage("Home")}
+          className="text-2xl font-bold text-purple-700 cursor-pointer"
+        >
+          StudyCycle
+        </h1>
+
+        <div className="flex items-center gap-8">
+          {navItems.map((item) => (
+            <button
+              key={item.name}
+              onClick={() => setCurrentPage(item.name)}
+              className={`text-sm font-medium transition ${
+                currentPage === item.name
+                  ? "text-purple-700"
+                  : "text-gray-500 hover:text-purple-700"
+              }`}
+            >
+              {item.name}
+            </button>
+          ))}
+        </div>
+
+        <button
+          onClick={() => setCurrentPage("Cart")}
+          className="relative p-2 text-gray-700 hover:text-purple-700"
+        >
+          <ShoppingCart size={22} />
+        </button>
+      </nav>
+
+      {/* Mobile Top Bar */}
+      <nav className="md:hidden flex items-center justify-between px-5 py-4 bg-white">
+        <h1 className="text-xl font-bold text-purple-700">
+          StudyCycle
+        </h1>
+
+        <button
+          onClick={() => setCurrentPage("Cart")}
+          className="text-gray-700"
+        >
+          <ShoppingCart size={23} />
+        </button>
+      </nav>
+
+      {/* Mobile Bottom Navigation */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 flex justify-around items-center py-3 z-50">
+
+        {navItems
+          .filter((item) => item.name !== "Browse")
+          .map((item) => {
+            const Icon = item.icon;
+
+            return (
+              <button
+                key={item.name}
+                onClick={() => setCurrentPage(item.name)}
+                className={`flex flex-col items-center gap-1 text-xs ${
+                  currentPage === item.name
+                    ? "text-purple-700"
+                    : "text-gray-400"
+                }`}
+              >
+                <Icon size={22} />
+                {item.name}
+              </button>
+            );
+          })}
+      </nav>
+    </>
+  );
+}
+
+export default Navbar;
