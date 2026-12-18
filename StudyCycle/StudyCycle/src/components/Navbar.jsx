@@ -1,6 +1,4 @@
-
 import {
-  BookOpen,
   Home,
   Compass,
   PlusCircle,
@@ -11,11 +9,11 @@ import {
 
 function Navbar({ currentPage, setCurrentPage }) {
   const navItems = [
-    { name: "Home", icon: Home },
-    { name: "Browse", icon: Compass },
-    { name: "Sell", icon: PlusCircle },
-    { name: "Messages", icon: MessageCircle },
-    { name: "Profile", icon: UserRound }
+    { name: "Home", label: "Home", icon: Home },
+    { name: "Browse", label: "Browse", icon: Compass },
+    { name: "CreateListing", label: "Sell", icon: PlusCircle },
+    { name: "Messages", label: "Messages", icon: MessageCircle },
+    { name: "Profile", label: "Profile", icon: UserRound }
   ];
 
   return (
@@ -31,19 +29,24 @@ function Navbar({ currentPage, setCurrentPage }) {
         </h1>
 
         <div className="flex items-center gap-8">
-          {navItems.map((item) => (
-            <button
-              key={item.name}
-              onClick={() => setCurrentPage(item.name)}
-              className={`text-sm font-medium transition ${
-                currentPage === item.name
-                  ? "text-purple-700"
-                  : "text-gray-500 hover:text-purple-700"
-              }`}
-            >
-              {item.name}
-            </button>
-          ))}
+          {navItems.map((item) => {
+            const Icon = item.icon;
+
+            return (
+              <button
+                key={item.name}
+                onClick={() => setCurrentPage(item.name)}
+                className={`flex items-center gap-2 text-sm font-medium transition ${
+                  currentPage === item.name
+                    ? "text-purple-700"
+                    : "text-gray-500 hover:text-purple-700"
+                }`}
+              >
+                <Icon size={17} />
+                {item.label}
+              </button>
+            );
+          })}
         </div>
 
         <button
@@ -87,7 +90,7 @@ function Navbar({ currentPage, setCurrentPage }) {
                 }`}
               >
                 <Icon size={22} />
-                {item.name}
+                {item.label}
               </button>
             );
           })}

@@ -1,122 +1,147 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useState } from "react";
+
+// Components
+import Navbar from "./components/Navbar";
+import Footer from "./components/Footer";
+import ProtectedRoute from "./components/ProtectedRoute";
+
+// pages
+import Welcome from "./pages/Welcome";
+import Login from "./pages/Login";
+import Register from "./pages/Register";
+import Home from "./pages/Home";
+import Browse from "./pages/Browse";
+import ProductDetails from "./pages/ProductDetails";
+import Cart from "./pages/Cart";
+import CreateListing from "./pages/CreateListing";
+import MyListings from "./pages/MyListings";
+import Messages from "./pages/Messages";
+import Profile from "./pages/Profile";
+import Settings from "./pages/Settings";
+import AdminDashboard from "./pages/AdminDashboard";
 
 function App() {
-  const [count, setCount] = useState(0)
+  // Current page
+  const [currentPage, setCurrentPage] = useState("Welcome");
+
+  // Temporary authentication (Supabase will replace this)
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+
+  // Pages that require login
+  const protectedPages = [
+    "Home",
+    "Browse",
+    "ProductDetails",
+    "Cart",
+    "CreateListing",
+    "MyListings",
+    "Messages",
+    "Profile",
+    "Settings",
+    "AdminDashboard"
+  ];
+
+  // Login
+  const handleLogin = () => {
+    setIsAuthenticated(true);
+    setCurrentPage("Home");
+  };
+
+  // Logout
+  const handleLogout = () => {
+    setIsAuthenticated(false);
+    setCurrentPage("Welcome");
+  };
+
+  // Display the selected page
+  const renderPage = () => {
+    const pageProps = { setCurrentPage };
+
+    switch (currentPage) {
+      case "Welcome":
+        return <Welcome {...pageProps} />;
+
+      case "Login":
+        return <Login {...pageProps} onLogin={handleLogin} />;
+
+      case "Register":
+        return <Register {...pageProps} />;
+
+      case "Home":
+        return <Home {...pageProps} />;
+
+      case "Browse":
+        return <Browse {...pageProps} />;
+
+      case "ProductDetails":
+        return <ProductDetails {...pageProps} />;
+
+      case "Cart":
+        return <Cart {...pageProps} />;
+
+      case "CreateListing":
+        return <CreateListing {...pageProps} />;
+
+      case "MyListings":
+        return <MyListings {...pageProps} />;
+
+      case "Messages":
+        return <Messages {...pageProps} />;
+
+      case "Profile":
+        return <Profile {...pageProps} />;
+
+      case "Settings":
+        return (
+          <Settings
+            {...pageProps}
+            onLogout={handleLogout}
+          />
+        );
+
+      case "AdminDashboard":
+        return <AdminDashboard {...pageProps} />;
+
+      default:
+        return <Welcome {...pageProps} />;
+    }
+  };
+
+  // Check whether the selected page requires authentication
+  const pageContent = protectedPages.includes(currentPage) ? (
+    <ProtectedRoute
+      isAuthenticated={isAuthenticated}
+      onLogin={() => setCurrentPage("Login")}
+    >
+      {renderPage()}
+    </ProtectedRoute>
+  ) : (
+    renderPage()
+  );
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div className="min-h-screen bg-purple-50/30">
 
-      <div className="ticks"></div>
+      {/* Navigation */}
+      {isAuthenticated && (
+        <Navbar
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+        />
+      )}
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+      {/* Main Content */}
+      <main>
+        {pageContent}
+      </main>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+      {/* Footer */}
+      {isAuthenticated && (
+        <Footer setCurrentPage={setCurrentPage} />
+      )}
+
+    </div>
+  );
 }
 
-export default App
+export default App;
