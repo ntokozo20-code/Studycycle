@@ -8,7 +8,7 @@ import {
   Mail,
   ChevronRight
 } from "lucide-react";
-import Button from "../components/Button";
+import Button from "../components/Buttons";
 
 function Settings({ setCurrentPage, onLogout }) {
   const [notifications, setNotifications] = useState(true);

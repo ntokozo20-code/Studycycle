@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import {
   BookOpen,
@@ -11,9 +12,65 @@ import {
 function Login({ setCurrentPage, onLogin }) {
   const [showPassword, setShowPassword] = useState(false);
 
-  const handleSubmit = (e) => {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    onLogin();
+    setError("");
+
+    try {
+      setLoading(true);
+
+      const response = await fetch("http://localhost:5000/api/auth/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          email,
+          password
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Login failed.");
+      }
+
+      if (!data.session?.access_token) {
+        throw new Error(
+          "No login session was returned. Please confirm your email address and try again."
+        );
+      }
+
+      // Save the login session
+      localStorage.setItem(
+        "studycycle_token",
+        data.session.access_token
+      );
+
+      localStorage.setItem(
+        "studycycle_user",
+        JSON.stringify(data.user)
+      );
+
+      // Update the application
+      onLogin(data.user);
+
+    } catch (err) {
+      setError(
+        err instanceof TypeError
+          ? "Unable to reach the login server. Make sure the backend is running with `npm run dev` in the server folder."
+          : err.message || "Login failed. Please try again."
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -46,6 +103,7 @@ function Login({ setCurrentPage, onLogin }) {
         {/* Login Form */}
         <form onSubmit={handleSubmit} className="space-y-5">
 
+          {/* Email */}
           <div>
             <label className="block text-sm font-semibold text-gray-700 mb-2">
               Email Address
@@ -58,11 +116,14 @@ function Login({ setCurrentPage, onLogin }) {
                 type="email"
                 placeholder="Enter your email"
                 className="w-full outline-none text-sm bg-transparent"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
                 required
               />
             </div>
           </div>
 
+          {/* Password */}
           <div>
             <label className="block text-sm font-semibold text-gray-700 mb-2">
               Password
@@ -75,6 +136,8 @@ function Login({ setCurrentPage, onLogin }) {
                 type={showPassword ? "text" : "password"}
                 placeholder="Enter your password"
                 className="w-full outline-none text-sm bg-transparent"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
                 required
               />
 
@@ -88,20 +151,31 @@ function Login({ setCurrentPage, onLogin }) {
             </div>
           </div>
 
+          {/* Forgot Password */}
           <div className="flex justify-end">
             <button
               type="button"
+              onClick={() => setError("Password recovery will be added soon.")}
               className="text-sm font-semibold text-purple-600 hover:text-purple-800"
             >
               Forgot password?
             </button>
           </div>
 
+          {/* Error Message */}
+          {error && (
+            <p className="text-red-500 text-sm bg-red-50 p-3 rounded-xl">
+              {error}
+            </p>
+          )}
+
+          {/* Submit */}
           <button
             type="submit"
-            className="w-full bg-purple-600 text-white py-3.5 rounded-xl font-semibold hover:bg-purple-700 transition shadow-lg shadow-purple-100"
+            disabled={loading}
+            className="w-full bg-purple-600 text-white py-3.5 rounded-xl font-semibold hover:bg-purple-700 transition shadow-lg shadow-purple-100 disabled:opacity-60"
           >
-            Log In
+            {loading ? "Logging in..." : "Log In"}
           </button>
 
         </form>
@@ -110,6 +184,7 @@ function Login({ setCurrentPage, onLogin }) {
         <p className="text-center text-sm text-gray-500 mt-8">
           Don't have an account?{" "}
           <button
+            type="button"
             onClick={() => setCurrentPage("Register")}
             className="text-purple-600 font-semibold hover:text-purple-800"
           >
@@ -119,6 +194,7 @@ function Login({ setCurrentPage, onLogin }) {
 
         {/* Back Button */}
         <button
+          type="button"
           onClick={() => setCurrentPage("Welcome")}
           className="flex items-center justify-center gap-2 text-sm text-gray-400 hover:text-purple-600 mx-auto mt-6"
         >

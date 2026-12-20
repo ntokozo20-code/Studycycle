@@ -12,14 +12,26 @@ import {
 
 import Button from "../components/Buttons";
 
-function Profile({ setCurrentPage }) {
-  const [profile, setProfile] = useState({
-    name: "Ntokozo Khumalo",
-    email: "ntokozo@example.com",
-    institution: "Vaal University of Technology",
-    location: "Vanderbijlpark",
-    course: "Graphic Design"
-  });
+function getProfileFromUser(user) {
+  const metadata = user?.user_metadata || {};
+
+  return {
+    name:
+      metadata.full_name ||
+      metadata.name ||
+      user?.email?.split("@")[0] ||
+      "Student",
+    email: user?.email || "",
+    institution: metadata.university || metadata.institution || "",
+    location: metadata.location || "",
+    course: metadata.course || ""
+  };
+}
+
+function Profile({ setCurrentPage, currentUser }) {
+  const [profile, setProfile] = useState(() =>
+    getProfileFromUser(currentUser)
+  );
 
   const [editing, setEditing] = useState(false);
 

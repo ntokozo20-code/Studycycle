@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 
 // Components
@@ -5,7 +6,7 @@ import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import ProtectedRoute from "./components/ProtectedRoute";
 
-// pages
+// Pages
 import Welcome from "./pages/Welcome";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
@@ -24,8 +25,9 @@ function App() {
   // Current page
   const [currentPage, setCurrentPage] = useState("Welcome");
 
-  // Temporary authentication (Supabase will replace this)
+  // Authentication
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [currentUser, setCurrentUser] = useState(null);
 
   // Pages that require login
   const protectedPages = [
@@ -42,20 +44,28 @@ function App() {
   ];
 
   // Login
-  const handleLogin = () => {
+  const handleLogin = (user) => {
+    setCurrentUser(user);
     setIsAuthenticated(true);
     setCurrentPage("Home");
   };
 
   // Logout
   const handleLogout = () => {
+    localStorage.removeItem("studycycle_token");
+    localStorage.removeItem("studycycle_user");
+
+    setCurrentUser(null);
     setIsAuthenticated(false);
     setCurrentPage("Welcome");
   };
 
   // Display the selected page
   const renderPage = () => {
-    const pageProps = { setCurrentPage };
+    const pageProps = {
+      setCurrentPage,
+      currentUser
+    };
 
     switch (currentPage) {
       case "Welcome":

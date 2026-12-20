@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import {
   BookOpen,
@@ -12,6 +13,66 @@ import {
 function Register({ setCurrentPage }) {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  const handleRegister = async (e) => {
+    e.preventDefault();
+
+    setMessage("");
+    setError("");
+
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+
+    if (password.length < 6) {
+      setError("Password must be at least 6 characters.");
+      return;
+    }
+
+    try {
+      setLoading(true);
+
+      const response = await fetch("http://localhost:5000/api/auth/register", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          full_name: fullName,
+          email,
+          password
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Registration failed.");
+      }
+
+      setMessage(data.message);
+
+      setFullName("");
+      setEmail("");
+      setPassword("");
+      setConfirmPassword("");
+
+    } catch (err) {
+      setError(err.message || "Unable to connect to the server.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-purple-50 flex items-center justify-center px-5 py-10">
@@ -41,7 +102,7 @@ function Register({ setCurrentPage }) {
         </div>
 
         {/* Registration Form */}
-        <form className="space-y-4">
+        <form onSubmit={handleRegister} className="space-y-4">
 
           {/* Full Name */}
           <div>
@@ -56,6 +117,8 @@ function Register({ setCurrentPage }) {
                 type="text"
                 placeholder="Enter your full name"
                 className="w-full outline-none text-sm bg-transparent"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
                 required
               />
             </div>
@@ -74,6 +137,8 @@ function Register({ setCurrentPage }) {
                 type="email"
                 placeholder="Enter your email"
                 className="w-full outline-none text-sm bg-transparent"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
                 required
               />
             </div>
@@ -92,6 +157,8 @@ function Register({ setCurrentPage }) {
                 type={showPassword ? "text" : "password"}
                 placeholder="Create a password"
                 className="w-full outline-none text-sm bg-transparent"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
                 required
               />
 
@@ -118,6 +185,8 @@ function Register({ setCurrentPage }) {
                 type={showConfirmPassword ? "text" : "password"}
                 placeholder="Confirm your password"
                 className="w-full outline-none text-sm bg-transparent"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
                 required
               />
 
@@ -137,12 +206,34 @@ function Register({ setCurrentPage }) {
             </div>
           </div>
 
+          {/* Error Message */}
+          {error && (
+            <p className="text-red-500 text-sm bg-red-50 p-3 rounded-xl">
+              {error}
+            </p>
+          )}
+
+          {/* Success Message */}
+          {message && (
+            <div className="text-green-700 text-sm bg-green-50 p-3 rounded-xl">
+              {message}
+              <button
+                type="button"
+                onClick={() => setCurrentPage("Login")}
+                className="block font-semibold mt-2 text-purple-600 hover:text-purple-800"
+              >
+                Continue to Login
+              </button>
+            </div>
+          )}
+
           {/* Submit */}
           <button
             type="submit"
-            className="w-full bg-purple-600 text-white py-3.5 rounded-xl font-semibold hover:bg-purple-700 transition shadow-lg shadow-purple-100 mt-3"
+            disabled={loading}
+            className="w-full bg-purple-600 text-white py-3.5 rounded-xl font-semibold hover:bg-purple-700 transition shadow-lg shadow-purple-100 mt-3 disabled:opacity-60"
           >
-            Create Account
+            {loading ? "Creating Account..." : "Create Account"}
           </button>
 
         </form>
@@ -151,6 +242,7 @@ function Register({ setCurrentPage }) {
         <p className="text-center text-sm text-gray-500 mt-7">
           Already have an account?{" "}
           <button
+            type="button"
             onClick={() => setCurrentPage("Login")}
             className="text-purple-600 font-semibold hover:text-purple-800"
           >
@@ -160,6 +252,7 @@ function Register({ setCurrentPage }) {
 
         {/* Back Button */}
         <button
+          type="button"
           onClick={() => setCurrentPage("Welcome")}
           className="flex items-center justify-center gap-2 text-sm text-gray-400 hover:text-purple-600 mx-auto mt-5"
         >
@@ -173,3 +266,4 @@ function Register({ setCurrentPage }) {
 }
 
 export default Register;
+
