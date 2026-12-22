@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import {
   BookOpen,
@@ -9,6 +8,9 @@ import {
   EyeOff,
   ArrowLeft
 } from "lucide-react";
+
+// Supabase
+import supabase from "../supabase";
 
 function Register({ setCurrentPage }) {
   const [showPassword, setShowPassword] = useState(false);
@@ -42,25 +44,48 @@ function Register({ setCurrentPage }) {
     try {
       setLoading(true);
 
-      const response = await fetch("http://localhost:5000/api/auth/register", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          full_name: fullName,
-          email,
-          password
-        })
+      // Create Supabase account
+      const { data, error } = await supabase.auth.signUp({
+        email: email.trim().toLowerCase(),
+        password,
+        options: {
+          data: {
+            full_name: fullName.trim()
+          }
+        }
       });
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Registration failed.");
+      if (error) {
+        throw error;
       }
 
-      setMessage(data.message);
+      // Create student profile
+      if (data.user) {
+        const { error: profileError } = await supabase
+          .from("profiles")
+          .upsert({
+            id: data.user.id,
+            full_name: fullName.trim(),
+            email: email.trim().toLowerCase()
+          });
+
+        if (profileError) {
+          console.error("Profile error:", profileError.message);
+
+          setMessage(
+            "Your account was created, but your profile could not be set up. Please contact support."
+          );
+
+          return;
+        }
+      }
+
+      // Registration success
+      setMessage(
+        data.session
+          ? "Account created successfully! You can now continue to StudyCycle."
+          : "Account created! Please check your email to confirm your account before logging in."
+      );
 
       setFullName("");
       setEmail("");
@@ -68,7 +93,7 @@ function Register({ setCurrentPage }) {
       setConfirmPassword("");
 
     } catch (err) {
-      setError(err.message || "Unable to connect to the server.");
+      setError(err.message || "Registration failed. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -217,6 +242,7 @@ function Register({ setCurrentPage }) {
           {message && (
             <div className="text-green-700 text-sm bg-green-50 p-3 rounded-xl">
               {message}
+
               <button
                 type="button"
                 onClick={() => setCurrentPage("Login")}
@@ -266,4 +292,5 @@ function Register({ setCurrentPage }) {
 }
 
 export default Register;
+
 

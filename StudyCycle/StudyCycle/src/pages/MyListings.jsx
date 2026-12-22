@@ -1,42 +1,185 @@
-import { useState } from "react";
-import { Plus, Pencil, Trash2, Package } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Plus, Pencil, Trash2, Package, X } from "lucide-react";
 
 import Button from "../components/Buttons";
+import supabase from "../supabase";
 
 function MyListings({ setCurrentPage }) {
-  const [listings, setListings] = useState([
-    {
-      id: 1,
-      name: "Introduction to Programming",
-      price: 180,
-      type: "For Sale",
-      condition: "Like New",
-      status: "Available",
-      image: "https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=600"
-    },
-    {
-      id: 2,
-      name: "Scientific Calculator",
-      price: 120,
-      type: "For Sale",
-      condition: "Good",
-      status: "Available",
-      image: "https://images.unsplash.com/photo-1587145820266-a5951ee6f620?w=600"
-    },
-    {
-      id: 3,
-      name: "Academic Writing Guide",
-      price: 80,
-      type: "For Rent",
-      condition: "Good",
-      status: "Rented",
-      image: "https://images.unsplash.com/photo-1512820790803-83ca734da794?w=600"
-    }
-  ]);
+  const [listings, setListings] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState("");
 
-  const deleteListing = (id) => {
-    setListings(listings.filter((listing) => listing.id !== id));
+  const [editingListing, setEditingListing] = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  // Get the student's listings from Supabase
+  const fetchListings = async () => {
+    setLoading(true);
+    setMessage("");
+
+    try {
+      const { data: { user }, error: userError } =
+        await supabase.auth.getUser();
+
+      if (userError || !user) {
+        throw new Error("Please log in to view your listings.");
+      }
+
+      const { data, error } = await supabase
+        .from("listings")
+        .select("*")
+        .eq("seller_id", user.id)
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        throw error;
+      }
+
+      setListings(data || []);
+
+    } catch (error) {
+      console.error("Fetch listings error:", error);
+      setMessage(error.message || "Could not load your listings.");
+    } finally {
+      setLoading(false);
+    }
   };
+
+  useEffect(() => {
+    fetchListings();
+  }, []);
+
+  // Open the edit form
+  const handleEdit = (listing) => {
+    setEditingListing({
+      ...listing,
+      name: listing.title,
+      type: listing.listing_type === "sale" ? "For Sale" : "For Rent",
+      price: String(listing.price),
+      location: listing.location || ""
+    });
+  };
+
+  // Update the form fields
+  const handleChange = (e) => {
+    setEditingListing({
+      ...editingListing,
+      [e.target.name]: e.target.value
+    });
+  };
+
+  // Save listing changes
+  const handleUpdate = async (e) => {
+    e.preventDefault();
+
+    setSaving(true);
+    setMessage("");
+
+    try {
+      const { data: { user }, error: userError } =
+        await supabase.auth.getUser();
+
+      if (userError || !user) {
+        throw new Error("Please log in again.");
+      }
+
+      const { error } = await supabase
+        .from("listings")
+        .update({
+          title: editingListing.name.trim(),
+          description: editingListing.description.trim(),
+          price: Number(editingListing.price),
+          category: editingListing.category,
+          condition: editingListing.condition,
+          listing_type:
+            editingListing.type === "For Sale" ? "sale" : "rent",
+          location: editingListing.location.trim(),
+          status: editingListing.status,
+          updated_at: new Date().toISOString()
+        })
+        .eq("id", editingListing.id)
+        .eq("seller_id", user.id);
+
+      if (error) {
+        throw error;
+      }
+
+      setEditingListing(null);
+      await fetchListings();
+
+    } catch (error) {
+      console.error("Update listing error:", error);
+      setMessage(error.message || "Could not update listing.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Delete a listing
+  const deleteListing = async (id) => {
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this listing?"
+    );
+
+    if (!confirmed) return;
+
+    try {
+      const { data: { user }, error: userError } =
+        await supabase.auth.getUser();
+
+      if (userError || !user) {
+        throw new Error("Please log in again.");
+      }
+
+      const { error } = await supabase
+        .from("listings")
+        .delete()
+        .eq("id", id)
+        .eq("seller_id", user.id);
+
+      if (error) {
+        throw error;
+      }
+
+      await fetchListings();
+
+    } catch (error) {
+      console.error("Delete listing error:", error);
+      setMessage(error.message || "Could not delete listing.");
+    }
+  };
+
+  // Display readable status names
+  const getStatusName = (status) => {
+    const statuses = {
+      active: "Available",
+      rented: "Rented",
+      sold: "Sold",
+      paused: "Paused"
+    };
+
+    return statuses[status] || status;
+  };
+
+  const getStatusStyle = (status) => {
+    if (status === "active") {
+      return "bg-green-100 text-green-700";
+    }
+
+    if (status === "paused") {
+      return "bg-gray-100 text-gray-600";
+    }
+
+    return "bg-purple-100 text-purple-700";
+  };
+
+  const availableCount = listings.filter(
+    (item) => item.status === "active"
+  ).length;
+
+  const unavailableCount = listings.filter(
+    (item) => item.status !== "active"
+  ).length;
 
   return (
     <div className="min-h-screen bg-gray-50 px-5 md:px-10 py-8">
@@ -78,21 +221,34 @@ function MyListings({ setCurrentPage }) {
           <div className="bg-white rounded-2xl p-5 border border-gray-100">
             <p className="text-sm text-gray-500">Available</p>
             <h2 className="text-2xl font-bold text-green-600 mt-2">
-              {listings.filter((item) => item.status === "Available").length}
+              {availableCount}
             </h2>
           </div>
 
           <div className="bg-white rounded-2xl p-5 border border-gray-100">
-            <p className="text-sm text-gray-500">Rented / Sold</p>
+            <p className="text-sm text-gray-500">Rented / Sold / Paused</p>
             <h2 className="text-2xl font-bold text-purple-600 mt-2">
-              {listings.filter((item) => item.status !== "Available").length}
+              {unavailableCount}
             </h2>
           </div>
 
         </div>
 
-        {/* Listings */}
-        {listings.length > 0 ? (
+        {/* Error Message */}
+        {message && (
+          <p className="mb-5 text-sm text-red-600 bg-red-50 rounded-xl p-4">
+            {message}
+          </p>
+        )}
+
+        {/* Loading */}
+        {loading ? (
+          <div className="bg-white rounded-2xl p-12 text-center">
+            <p className="text-gray-500">Loading your listings...</p>
+          </div>
+        ) : listings.length > 0 ? (
+
+          /* Listings */
           <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
 
             <div className="p-5 border-b border-gray-100">
@@ -102,46 +258,54 @@ function MyListings({ setCurrentPage }) {
             </div>
 
             <div className="divide-y divide-gray-100">
+
               {listings.map((listing) => (
                 <div
                   key={listing.id}
                   className="p-5 flex flex-col sm:flex-row sm:items-center gap-5"
                 >
-                  <img
-                    src={listing.image}
-                    alt={listing.name}
-                    className="w-full sm:w-24 h-24 object-cover rounded-xl"
-                  />
+
+                  <div className="w-full sm:w-24 h-24 bg-purple-50 rounded-xl flex items-center justify-center overflow-hidden">
+                    {listing.image_url ? (
+                      <img
+                        src={listing.image_url}
+                        alt={listing.title}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <Package size={32} className="text-purple-400" />
+                    )}
+                  </div>
 
                   <div className="flex-1">
                     <h3 className="font-semibold text-gray-900">
-                      {listing.name}
+                      {listing.title}
                     </h3>
 
                     <p className="text-sm text-gray-500 mt-1">
-                      {listing.condition} · {listing.type}
+                      {listing.condition} ·{" "}
+                      {listing.listing_type === "sale"
+                        ? "For Sale"
+                        : "For Rent"}
                     </p>
 
                     <p className="text-purple-700 font-bold mt-2">
-                      R{listing.price}
+                      R{Number(listing.price).toFixed(2)}
                     </p>
                   </div>
 
                   <div>
                     <span
-                      className={`text-xs font-semibold px-3 py-2 rounded-full ${
-                        listing.status === "Available"
-                          ? "bg-green-100 text-green-700"
-                          : "bg-purple-100 text-purple-700"
-                      }`}
+                      className={`text-xs font-semibold px-3 py-2 rounded-full ${getStatusStyle(listing.status)}`}
                     >
-                      {listing.status}
+                      {getStatusName(listing.status)}
                     </span>
                   </div>
 
                   <div className="flex items-center gap-3">
+
                     <button
-                      onClick={() => alert("Editing will be added later.")}
+                      onClick={() => handleEdit(listing)}
                       className="p-2 rounded-lg text-gray-500 hover:bg-purple-50 hover:text-purple-600"
                       aria-label="Edit listing"
                     >
@@ -155,14 +319,18 @@ function MyListings({ setCurrentPage }) {
                     >
                       <Trash2 size={18} />
                     </button>
+
                   </div>
 
                 </div>
               ))}
-            </div>
 
+            </div>
           </div>
+
         ) : (
+
+          /* Empty State */
           <div className="bg-white rounded-2xl border border-gray-100 p-12 text-center">
             <Package size={40} className="text-purple-400 mx-auto mb-4" />
 
@@ -184,6 +352,209 @@ function MyListings({ setCurrentPage }) {
         )}
 
       </div>
+
+      {/* Edit Listing Modal */}
+      {editingListing && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+
+          <div className="bg-white rounded-3xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 md:p-8">
+
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <p className="text-purple-600 text-sm font-semibold">
+                  MANAGE YOUR RESOURCE
+                </p>
+
+                <h2 className="text-2xl font-bold text-gray-900 mt-1">
+                  Edit Listing
+                </h2>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setEditingListing(null)}
+                className="p-2 rounded-full hover:bg-gray-100"
+                aria-label="Close edit form"
+              >
+                <X size={22} />
+              </button>
+            </div>
+
+            <form onSubmit={handleUpdate} className="space-y-5">
+
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  Item Name
+                </label>
+
+                <input
+                  type="text"
+                  name="name"
+                  value={editingListing.name}
+                  onChange={handleChange}
+                  required
+                  className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:border-purple-500"
+                />
+              </div>
+
+              <div className="grid md:grid-cols-2 gap-5">
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    Category
+                  </label>
+
+                  <select
+                    name="category"
+                    value={editingListing.category}
+                    onChange={handleChange}
+                    required
+                    className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:border-purple-500"
+                  >
+                    <option value="Textbooks">Textbooks</option>
+                    <option value="Stationery">Stationery</option>
+                    <option value="Electronics">Electronics</option>
+                    <option value="Study Notes">Study Notes</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    Listing Type
+                  </label>
+
+                  <select
+                    name="type"
+                    value={editingListing.type}
+                    onChange={handleChange}
+                    className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:border-purple-500"
+                  >
+                    <option value="For Sale">For Sale</option>
+                    <option value="For Rent">For Rent</option>
+                  </select>
+                </div>
+
+              </div>
+
+              <div className="grid md:grid-cols-2 gap-5">
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    Price (R)
+                  </label>
+
+                  <input
+                    type="number"
+                    name="price"
+                    value={editingListing.price}
+                    onChange={handleChange}
+                    min="1"
+                    step="0.01"
+                    required
+                    className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:border-purple-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    Condition
+                  </label>
+
+                  <select
+                    name="condition"
+                    value={editingListing.condition}
+                    onChange={handleChange}
+                    required
+                    className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:border-purple-500"
+                  >
+                    <option value="New">New</option>
+                    <option value="Like New">Like New</option>
+                    <option value="Good">Good</option>
+                    <option value="Fair">Fair</option>
+                  </select>
+                </div>
+
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  Collection Location
+                </label>
+
+                <input
+                  type="text"
+                  name="location"
+                  value={editingListing.location}
+                  onChange={handleChange}
+                  required
+                  className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:border-purple-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  Description
+                </label>
+
+                <textarea
+                  name="description"
+                  value={editingListing.description}
+                  onChange={handleChange}
+                  rows="4"
+                  required
+                  className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:border-purple-500 resize-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  Availability
+                </label>
+
+                <select
+                  name="status"
+                  value={editingListing.status}
+                  onChange={handleChange}
+                  className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:border-purple-500"
+                >
+                  <option value="active">Available</option>
+
+                  {editingListing.type === "For Rent" ? (
+                    <option value="rented">Rented</option>
+                  ) : (
+                    <option value="sold">Sold</option>
+                  )}
+
+                  <option value="paused">Paused</option>
+                </select>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-gray-100">
+
+                <Button
+                  type="submit"
+                  className="flex-1"
+                  disabled={saving}
+                >
+                  {saving ? "Saving Changes..." : "Save Changes"}
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setEditingListing(null)}
+                >
+                  Cancel
+                </Button>
+
+              </div>
+
+            </form>
+
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }

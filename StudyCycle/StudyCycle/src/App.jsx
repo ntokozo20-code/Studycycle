@@ -1,5 +1,7 @@
+import { useState, useEffect } from "react";
 
-import { useState } from "react";
+// Supabase
+import supabase from "./supabase";
 
 // Components
 import Navbar from "./components/Navbar";
@@ -22,12 +24,10 @@ import Settings from "./pages/Settings";
 import AdminDashboard from "./pages/AdminDashboard";
 
 function App() {
-  // Current page
   const [currentPage, setCurrentPage] = useState("Welcome");
-
-  // Authentication
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [currentUser, setCurrentUser] = useState(null);
+  const [loading, setLoading] = useState(true);
 
   // Pages that require login
   const protectedPages = [
@@ -43,24 +43,63 @@ function App() {
     "AdminDashboard"
   ];
 
+  // Check existing session
+  useEffect(() => {
+    const checkSession = async () => {
+      const { data, error } = await supabase.auth.getSession();
+
+      if (error) {
+        console.error("Session error:", error.message);
+      }
+
+      if (data.session) {
+        setCurrentUser(data.session.user);
+        setIsAuthenticated(true);
+        setCurrentPage("Home");
+      }
+
+      setLoading(false);
+    };
+
+    checkSession();
+
+    // Listen for authentication changes
+    const {
+      data: { subscription }
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setCurrentUser(session?.user || null);
+      setIsAuthenticated(!!session);
+
+      if (!session) {
+        setCurrentPage("Welcome");
+      }
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, []);
+
   // Login
-  const handleLogin = (user) => {
-    setCurrentUser(user);
-    setIsAuthenticated(true);
+  const handleLogin = () => {
     setCurrentPage("Home");
   };
 
   // Logout
-  const handleLogout = () => {
-    localStorage.removeItem("studycycle_token");
-    localStorage.removeItem("studycycle_user");
+  const handleLogout = async () => {
+    const { error } = await supabase.auth.signOut();
+
+    if (error) {
+      console.error("Logout error:", error.message);
+      return;
+    }
 
     setCurrentUser(null);
     setIsAuthenticated(false);
     setCurrentPage("Welcome");
   };
 
-  // Display the selected page
+  // Display selected page
   const renderPage = () => {
     const pageProps = {
       setCurrentPage,
@@ -117,7 +156,18 @@ function App() {
     }
   };
 
-  // Check whether the selected page requires authentication
+  // Show loading screen while checking session
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-purple-50">
+        <p className="text-purple-700 font-medium">
+          Loading StudyCycle...
+        </p>
+      </div>
+    );
+  }
+
+  // Protect private pages
   const pageContent = protectedPages.includes(currentPage) ? (
     <ProtectedRoute
       isAuthenticated={isAuthenticated}
@@ -131,8 +181,6 @@ function App() {
 
   return (
     <div className="min-h-screen bg-purple-50/30">
-
-      {/* Navigation */}
       {isAuthenticated && (
         <Navbar
           currentPage={currentPage}
@@ -140,16 +188,11 @@ function App() {
         />
       )}
 
-      {/* Main Content */}
-      <main>
-        {pageContent}
-      </main>
+      <main>{pageContent}</main>
 
-      {/* Footer */}
       {isAuthenticated && (
         <Footer setCurrentPage={setCurrentPage} />
       )}
-
     </div>
   );
 }

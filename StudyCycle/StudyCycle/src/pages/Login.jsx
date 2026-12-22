@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import {
   BookOpen,
@@ -8,6 +7,9 @@ import {
   Eye,
   EyeOff
 } from "lucide-react";
+
+// Supabase
+import supabase from "../supabase";
 
 function Login({ setCurrentPage, onLogin }) {
   const [showPassword, setShowPassword] = useState(false);
@@ -25,49 +27,20 @@ function Login({ setCurrentPage, onLogin }) {
     try {
       setLoading(true);
 
-      const response = await fetch("http://localhost:5000/api/auth/login", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          email,
-          password
-        })
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email.trim().toLowerCase(),
+        password
       });
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Login failed.");
+      if (error) {
+        throw error;
       }
-
-      if (!data.session?.access_token) {
-        throw new Error(
-          "No login session was returned. Please confirm your email address and try again."
-        );
-      }
-
-      // Save the login session
-      localStorage.setItem(
-        "studycycle_token",
-        data.session.access_token
-      );
-
-      localStorage.setItem(
-        "studycycle_user",
-        JSON.stringify(data.user)
-      );
 
       // Update the application
       onLogin(data.user);
 
     } catch (err) {
-      setError(
-        err instanceof TypeError
-          ? "Unable to reach the login server. Make sure the backend is running with `npm run dev` in the server folder."
-          : err.message || "Login failed. Please try again."
-      );
+      setError(err.message || "Login failed. Please try again.");
     } finally {
       setLoading(false);
     }

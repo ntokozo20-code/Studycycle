@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Upload, BookOpen, ImagePlus } from "lucide-react";
+import { Upload, ImagePlus } from "lucide-react";
 
 import Button from "../components/Buttons";
+import supabase from "../supabase";
 
 function CreateListing({ setCurrentPage }) {
   const [listing, setListing] = useState({
@@ -14,6 +15,9 @@ function CreateListing({ setCurrentPage }) {
     description: ""
   });
 
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState("");
+
   const handleChange = (e) => {
     setListing({
       ...listing,
@@ -21,22 +25,56 @@ function CreateListing({ setCurrentPage }) {
     });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
-    console.log("New Listing:", listing);
+    setLoading(true);
+    setMessage("");
 
-    alert("Your listing has been created!");
+    try {
+      // Get the logged-in student
+      const { data: { user }, error: userError } =
+        await supabase.auth.getUser();
 
-    setCurrentPage("MyListings");
+      if (userError || !user) {
+        throw new Error("Please log in before creating a listing.");
+      }
+
+      // Save the listing in Supabase
+      const { error } = await supabase
+        .from("listings")
+        .insert({
+          seller_id: user.id,
+          title: listing.name.trim(),
+          description: listing.description.trim(),
+          price: Number(listing.price),
+          category: listing.category,
+          condition: listing.condition,
+          listing_type:
+            listing.type === "For Sale" ? "sale" : "rent",
+          location: listing.location.trim(),
+          status: "active"
+        });
+
+      if (error) {
+        throw error;
+      }
+
+      alert("Your listing has been created!");
+      setCurrentPage("MyListings");
+
+    } catch (error) {
+      console.error("Create listing error:", error);
+      setMessage(error.message || "Something went wrong. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <div className="min-h-screen bg-gray-50 px-5 md:px-10 py-8">
-
       <div className="max-w-4xl mx-auto">
 
-        {/* Heading */}
         <div className="mb-8">
           <p className="text-purple-600 text-sm font-semibold">
             SELL OR RENT YOUR RESOURCES
@@ -56,7 +94,6 @@ function CreateListing({ setCurrentPage }) {
           className="bg-white border border-gray-100 rounded-3xl p-6 md:p-8 space-y-6"
         >
 
-          {/* Product Name */}
           <div>
             <label className="block text-sm font-semibold text-gray-700 mb-2">
               Item Name
@@ -73,7 +110,6 @@ function CreateListing({ setCurrentPage }) {
             />
           </div>
 
-          {/* Category and Type */}
           <div className="grid md:grid-cols-2 gap-5">
 
             <div>
@@ -114,7 +150,6 @@ function CreateListing({ setCurrentPage }) {
 
           </div>
 
-          {/* Price and Condition */}
           <div className="grid md:grid-cols-2 gap-5">
 
             <div>
@@ -129,6 +164,7 @@ function CreateListing({ setCurrentPage }) {
                 onChange={handleChange}
                 placeholder="Enter your price"
                 min="1"
+                step="0.01"
                 required
                 className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:border-purple-500"
               />
@@ -156,7 +192,6 @@ function CreateListing({ setCurrentPage }) {
 
           </div>
 
-          {/* Location */}
           <div>
             <label className="block text-sm font-semibold text-gray-700 mb-2">
               Collection Location
@@ -173,7 +208,6 @@ function CreateListing({ setCurrentPage }) {
             />
           </div>
 
-          {/* Description */}
           <div>
             <label className="block text-sm font-semibold text-gray-700 mb-2">
               Description
@@ -190,7 +224,6 @@ function CreateListing({ setCurrentPage }) {
             />
           </div>
 
-          {/* Image Upload Preview Area */}
           <div>
             <label className="block text-sm font-semibold text-gray-700 mb-2">
               Product Image
@@ -215,12 +248,17 @@ function CreateListing({ setCurrentPage }) {
             </label>
           </div>
 
-          {/* Buttons */}
+          {message && (
+            <p className="text-red-600 text-sm bg-red-50 rounded-xl p-3">
+              {message}
+            </p>
+          )}
+
           <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-gray-100">
 
-            <Button type="submit" className="flex-1">
+            <Button type="submit" className="flex-1" disabled={loading}>
               <Upload size={17} className="inline mr-2" />
-              Publish Listing
+              {loading ? "Publishing..." : "Publish Listing"}
             </Button>
 
             <Button
