@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   UserRound,
   Mail,
@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 
 import Button from "../components/Buttons";
+import supabase from "../supabase";
 
 function getProfileFromUser(user) {
   const metadata = user?.user_metadata || {};
@@ -33,8 +34,72 @@ function Profile({ setCurrentPage, currentUser }) {
     getProfileFromUser(currentUser)
   );
 
-  const [editing, setEditing] = useState(false);
+  const [savedProfile, setSavedProfile] = useState(() =>
+    getProfileFromUser(currentUser)
+  );
 
+  const [editing, setEditing] = useState(false);
+  const [listingsCount, setListingsCount] = useState(0);
+  const [purchasesCount, setPurchasesCount] = useState(0);
+  const [saving, setSaving] = useState(false);
+
+  // Load profile information and account statistics
+  useEffect(() => {
+    const loadProfile = async () => {
+      if (!currentUser?.id) return;
+
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("id", currentUser.id)
+        .maybeSingle();
+
+      if (error) {
+        console.error("Profile loading error:", error.message);
+        return;
+      }
+
+      const defaultProfile = getProfileFromUser(currentUser);
+
+      const userProfile = {
+        name: data?.full_name || defaultProfile.name,
+        email: currentUser.email || "",
+        institution: data?.university || "",
+        location: data?.location || "",
+        course: data?.course || ""
+      };
+
+      setProfile(userProfile);
+      setSavedProfile(userProfile);
+
+      // Get the student's listing count
+      const { count: listingCount, error: listingError } = await supabase
+        .from("listings")
+        .select("*", { count: "exact", head: true })
+        .eq("seller_id", currentUser.id);
+
+      if (listingError) {
+        console.error("Listings count error:", listingError.message);
+      }
+
+      // Get the student's purchase count
+      const { count: purchaseCount, error: purchaseError } = await supabase
+        .from("orders")
+        .select("*", { count: "exact", head: true })
+        .eq("buyer_id", currentUser.id);
+
+      if (purchaseError) {
+        console.error("Purchases count error:", purchaseError.message);
+      }
+
+      setListingsCount(listingCount || 0);
+      setPurchasesCount(purchaseCount || 0);
+    };
+
+    loadProfile();
+  }, [currentUser?.id]);
+
+  // Handle profile input changes
   const handleChange = (e) => {
     setProfile({
       ...profile,
@@ -42,9 +107,54 @@ function Profile({ setCurrentPage, currentUser }) {
     });
   };
 
-  const handleSave = (e) => {
+  // Save profile information
+  const handleSave = async (e) => {
     e.preventDefault();
-    setEditing(false);
+
+    if (!currentUser?.id) {
+      alert("Please log in again.");
+      return;
+    }
+
+    setSaving(true);
+
+    // Update Supabase Auth metadata
+    const { error: authError } = await supabase.auth.updateUser({
+      data: {
+        full_name: profile.name,
+        university: profile.institution,
+        course: profile.course,
+        location: profile.location
+      }
+    });
+
+    if (authError) {
+      alert(authError.message);
+      setSaving(false);
+      return;
+    }
+
+    // Update the profiles table
+    const { error } = await supabase
+      .from("profiles")
+      .upsert({
+        id: currentUser.id,
+        full_name: profile.name,
+        email: currentUser.email,
+        university: profile.institution,
+        course: profile.course,
+        location: profile.location
+      });
+
+    if (error) {
+      alert(error.message);
+    } else {
+      setSavedProfile(profile);
+      setEditing(false);
+      alert("Profile updated successfully!");
+    }
+
+    setSaving(false);
   };
 
   return (
@@ -78,6 +188,7 @@ function Profile({ setCurrentPage, currentUser }) {
               </div>
 
               <button
+                type="button"
                 className="absolute bottom-0 right-0 bg-purple-600 text-white p-2 rounded-full border-4 border-white"
                 aria-label="Change profile picture"
               >
@@ -98,7 +209,9 @@ function Profile({ setCurrentPage, currentUser }) {
               <div>
                 <Package size={21} className="text-purple-600 mx-auto" />
 
-                <p className="text-xl font-bold text-gray-900 mt-2">3</p>
+                <p className="text-xl font-bold text-gray-900 mt-2">
+                  {listingsCount}
+                </p>
 
                 <p className="text-xs text-gray-400">Listings</p>
               </div>
@@ -106,7 +219,9 @@ function Profile({ setCurrentPage, currentUser }) {
               <div>
                 <ShoppingBag size={21} className="text-purple-600 mx-auto" />
 
-                <p className="text-xl font-bold text-gray-900 mt-2">5</p>
+                <p className="text-xl font-bold text-gray-900 mt-2">
+                  {purchasesCount}
+                </p>
 
                 <p className="text-xs text-gray-400">Purchases</p>
               </div>
@@ -175,8 +290,7 @@ function Profile({ setCurrentPage, currentUser }) {
                     type="email"
                     name="email"
                     value={profile.email}
-                    onChange={handleChange}
-                    disabled={!editing}
+                    disabled={true}
                     className="w-full outline-none text-sm bg-transparent disabled:text-gray-500"
                   />
                 </div>
@@ -244,17 +358,22 @@ function Profile({ setCurrentPage, currentUser }) {
               {/* Save / Cancel */}
               {editing && (
                 <div className="flex gap-3 pt-4">
-                  <Button type="submit">
-                    Save Changes
+
+                  <Button type="submit" disabled={saving}>
+                    {saving ? "Saving..." : "Save Changes"}
                   </Button>
 
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => setEditing(false)}
+                    onClick={() => {
+                      setProfile(savedProfile);
+                      setEditing(false);
+                    }}
                   >
                     Cancel
                   </Button>
+
                 </div>
               )}
 
@@ -305,3 +424,4 @@ function Profile({ setCurrentPage, currentUser }) {
 }
 
 export default Profile;
+

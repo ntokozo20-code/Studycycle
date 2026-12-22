@@ -1,7 +1,20 @@
-
 import { Heart, MapPin } from "lucide-react";
 
-function ProductCard({ product, onClick }) {
+function ProductCard({
+  product,
+  onClick,
+  isFavorite,
+  onToggleFavorite
+}) {
+  const isRental = product.type === "For Rent";
+
+  const rentalPeriods = {
+    day: "/ day",
+    week: "/ week",
+    month: "/ month",
+    semester: "/ semester"
+  };
+
   return (
     <div
       onClick={onClick}
@@ -22,10 +35,18 @@ function ProductCard({ product, onClick }) {
 
         {/* Favourite Button */}
         <button
-          onClick={(e) => e.stopPropagation()}
-          className="absolute top-3 right-3 bg-white p-2 rounded-full shadow-sm hover:text-red-500 transition"
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleFavorite(product.id);
+          }}
+          aria-label={isFavorite ? "Remove from favourites" : "Add to favourites"}
+          aria-pressed={isFavorite}
+          className={`absolute top-3 right-3 bg-white p-2 rounded-full shadow-sm transition ${
+            isFavorite ? "text-purple-600" : "hover:text-red-500"
+          }`}
         >
-          <Heart size={18} />
+          <Heart size={18} fill={isFavorite ? "currentColor" : "none"} />
         </button>
       </div>
 
@@ -36,9 +57,17 @@ function ProductCard({ product, onClick }) {
             {product.name}
           </h3>
 
-          <span className="text-purple-700 font-bold text-sm whitespace-nowrap">
-            R{product.price}
-          </span>
+          <div className="text-right whitespace-nowrap">
+            <span className="text-purple-700 font-bold text-sm">
+              R{Number(product.price).toFixed(2)}
+            </span>
+
+            {isRental && (
+              <p className="text-xs text-gray-500 mt-1">
+                {rentalPeriods[product.rental_period] || "Rental"}
+              </p>
+            )}
+          </div>
         </div>
 
         <p className="text-xs text-gray-500 mt-2">

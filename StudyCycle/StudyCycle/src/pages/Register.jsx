@@ -45,6 +45,7 @@ function Register({ setCurrentPage }) {
       setLoading(true);
 
       // Create Supabase account
+      // The database trigger automatically creates the profile.
       const { data, error } = await supabase.auth.signUp({
         email: email.trim().toLowerCase(),
         password,
@@ -57,27 +58,6 @@ function Register({ setCurrentPage }) {
 
       if (error) {
         throw error;
-      }
-
-      // Create student profile
-      if (data.user) {
-        const { error: profileError } = await supabase
-          .from("profiles")
-          .upsert({
-            id: data.user.id,
-            full_name: fullName.trim(),
-            email: email.trim().toLowerCase()
-          });
-
-        if (profileError) {
-          console.error("Profile error:", profileError.message);
-
-          setMessage(
-            "Your account was created, but your profile could not be set up. Please contact support."
-          );
-
-          return;
-        }
       }
 
       // Registration success
@@ -292,5 +272,3 @@ function Register({ setCurrentPage }) {
 }
 
 export default Register;
-
-

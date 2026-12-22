@@ -1,30 +1,14 @@
-import { useState } from "react";
-import { ShoppingBag, ArrowLeft, Trash2, ShoppingCart } from "lucide-react";
+import {
+  ShoppingBag,
+  ArrowLeft,
+  ShoppingCart,
+  CalendarDays
+} from "lucide-react";
 
 import CartItem from "../components/CartItem";
 import Button from "../components/Buttons";
 
-function Cart({ setCurrentPage }) {
-  const [cartItems, setCartItems] = useState([
-    {
-      id: 1,
-      name: "Introduction to Programming",
-      price: 180,
-      quantity: 1,
-      seller: "Thabo M.",
-      condition: "Like New",
-      image: "https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=600"
-    },
-    {
-      id: 2,
-      name: "Scientific Calculator",
-      price: 120,
-      quantity: 1,
-      seller: "Lerato K.",
-      condition: "Good",
-      image: "https://images.unsplash.com/photo-1587145820266-a5951ee6f620?w=600"
-    }
-  ]);
+function Cart({ setCurrentPage, cartItems, setCartItems }) {
 
   const removeItem = (id) => {
     setCartItems(cartItems.filter((item) => item.id !== id));
@@ -39,13 +23,23 @@ function Cart({ setCurrentPage }) {
   };
 
   const total = cartItems.reduce(
-    (sum, item) => sum + item.price * item.quantity,
+    (sum, item) => sum + Number(item.price) * item.quantity,
     0
   );
 
+  const hasRentals = cartItems.some(
+    (item) => item.type === "For Rent"
+  );
+
+  const rentalPeriods = {
+    day: "per day",
+    week: "per week",
+    month: "per month",
+    semester: "per semester"
+  };
+
   return (
     <div className="min-h-screen bg-gray-50 px-5 md:px-10 py-8">
-
       <div className="max-w-6xl mx-auto">
 
         {/* Heading */}
@@ -77,12 +71,26 @@ function Cart({ setCurrentPage }) {
               </div>
 
               {cartItems.map((item) => (
-                <CartItem
-                  key={item.id}
-                  item={item}
-                  onRemove={removeItem}
-                  onQuantityChange={updateQuantity}
-                />
+                <div key={item.id}>
+                  <CartItem
+                    item={item}
+                    onRemove={removeItem}
+                    onQuantityChange={updateQuantity}
+                  />
+
+                  {item.type === "For Rent" && (
+                    <div className="bg-purple-50 border border-purple-100 rounded-xl px-4 py-3 mt-2 flex items-center gap-2">
+                      <CalendarDays
+                        size={17}
+                        className="text-purple-600"
+                      />
+
+                      <p className="text-xs text-purple-700">
+                        Rental price: {rentalPeriods[item.rental_period] || "Rental period to be arranged"}
+                      </p>
+                    </div>
+                  )}
+                </div>
               ))}
 
               <button
@@ -113,7 +121,9 @@ function Cart({ setCurrentPage }) {
 
                 <div className="border-t border-gray-100 pt-5">
                   <div className="flex justify-between items-center">
-                    <span className="font-bold text-gray-900">Total</span>
+                    <span className="font-bold text-gray-900">
+                      Total
+                    </span>
 
                     <span className="text-xl font-bold text-purple-700">
                       R{total.toFixed(2)}
@@ -121,10 +131,18 @@ function Cart({ setCurrentPage }) {
                   </div>
                 </div>
 
+                {hasRentals && (
+                  <p className="text-xs text-gray-500 mt-4 leading-relaxed">
+                    Rental deposits are not included in this total.
+                    Arrange refundable deposits and return details
+                    directly with the seller.
+                  </p>
+                )}
+
                 <Button
                   block
                   className="w-full mt-7"
-                  onClick={() => setCurrentPage("Profile")}
+                  onClick={() => setCurrentPage("Checkout")}
                 >
                   Proceed to Checkout
                 </Button>
@@ -137,6 +155,7 @@ function Cart({ setCurrentPage }) {
 
           </div>
         ) : (
+
           /* Empty Cart */
           <div className="bg-white rounded-3xl border border-gray-100 p-12 text-center">
             <div className="w-20 h-20 bg-purple-100 text-purple-600 rounded-full flex items-center justify-center mx-auto mb-5">

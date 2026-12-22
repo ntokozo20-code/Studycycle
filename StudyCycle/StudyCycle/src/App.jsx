@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 
 // Supabase
@@ -16,6 +17,8 @@ import Home from "./pages/Home";
 import Browse from "./pages/Browse";
 import ProductDetails from "./pages/ProductDetails";
 import Cart from "./pages/Cart";
+import Checkout from "./pages/Checkout";
+import OrderSuccess from "./pages/Ordersuccessful";
 import CreateListing from "./pages/CreateListing";
 import MyListings from "./pages/MyListings";
 import Messages from "./pages/Messages";
@@ -29,12 +32,73 @@ function App() {
   const [currentUser, setCurrentUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  // Selected product and previous page
+  const [selectedProduct, setSelectedProduct] = useState(null);
+  const [previousPage, setPreviousPage] = useState("Browse");
+  const [initialConversationId, setInitialConversationId] = useState(null);
+
+  // Shopping cart
+  const [cartItems, setCartItems] = useState([]);
+  const [favoriteIds, setFavoriteIds] = useState([]);
+
+  // Order information
+  const [currentOrder, setCurrentOrder] = useState(null);
+
+  // Handle product selection
+  const handleProductClick = (product) => {
+    setSelectedProduct(product);
+    setPreviousPage(currentPage);
+    setCurrentPage("ProductDetails");
+  };
+
+  const openConversation = (conversationId) => {
+    setInitialConversationId(conversationId);
+    setCurrentPage("Messages");
+  };
+
+  // Add product to cart
+  const addToCart = (product) => {
+    setCartItems((currentItems) => {
+      const existingItem = currentItems.find(
+        (item) => item.id === product.id
+      );
+
+      if (existingItem) {
+        return currentItems.map((item) =>
+          item.id === product.id
+            ? { ...item, quantity: item.quantity + 1 }
+            : item
+        );
+      }
+
+      return [
+        ...currentItems,
+        {
+          ...product,
+          quantity: 1
+        }
+      ];
+    });
+
+    setCurrentPage("Cart");
+  };
+
+  const toggleFavorite = (productId) => {
+    setFavoriteIds((currentIds) =>
+      currentIds.includes(productId)
+        ? currentIds.filter((id) => id !== productId)
+        : [...currentIds, productId]
+    );
+  };
+
   // Pages that require login
   const protectedPages = [
     "Home",
     "Browse",
     "ProductDetails",
     "Cart",
+    "Checkout",
+    "OrderSuccess",
     "CreateListing",
     "MyListings",
     "Messages",
@@ -72,6 +136,11 @@ function App() {
 
       if (!session) {
         setCurrentPage("Welcome");
+        setSelectedProduct(null);
+        setInitialConversationId(null);
+        setCartItems([]);
+        setFavoriteIds([]);
+        setCurrentOrder(null);
       }
     });
 
@@ -96,6 +165,11 @@ function App() {
 
     setCurrentUser(null);
     setIsAuthenticated(false);
+    setSelectedProduct(null);
+    setInitialConversationId(null);
+    setCartItems([]);
+    setFavoriteIds([]);
+    setCurrentOrder(null);
     setCurrentPage("Welcome");
   };
 
@@ -117,16 +191,68 @@ function App() {
         return <Register {...pageProps} />;
 
       case "Home":
-        return <Home {...pageProps} />;
+        return (
+          <Home
+            {...pageProps}
+            onProductClick={handleProductClick}
+            favoriteIds={favoriteIds}
+            onToggleFavorite={toggleFavorite}
+          />
+        );
 
       case "Browse":
-        return <Browse {...pageProps} />;
+        return (
+          <Browse
+            {...pageProps}
+            onProductClick={handleProductClick}
+            favoriteIds={favoriteIds}
+            onToggleFavorite={toggleFavorite}
+          />
+        );
 
       case "ProductDetails":
-        return <ProductDetails {...pageProps} />;
+        return (
+          <ProductDetails
+            {...pageProps}
+            product={selectedProduct}
+            previousPage={previousPage}
+            onAddToCart={addToCart}
+            isFavorite={
+              selectedProduct
+                ? favoriteIds.includes(selectedProduct.id)
+                : false
+            }
+            onToggleFavorite={toggleFavorite}
+            onOpenConversation={openConversation}
+          />
+        );
 
       case "Cart":
-        return <Cart {...pageProps} />;
+        return (
+          <Cart
+            {...pageProps}
+            cartItems={cartItems}
+            setCartItems={setCartItems}
+          />
+        );
+
+      case "Checkout":
+        return (
+          <Checkout
+            {...pageProps}
+            cartItems={cartItems}
+            setCartItems={setCartItems}
+            setCurrentOrder={setCurrentOrder}
+          />
+        );
+
+      case "OrderSuccess":
+        return (
+          <OrderSuccess
+            {...pageProps}
+            order={currentOrder}
+          />
+        );
 
       case "CreateListing":
         return <CreateListing {...pageProps} />;
@@ -135,7 +261,12 @@ function App() {
         return <MyListings {...pageProps} />;
 
       case "Messages":
-        return <Messages {...pageProps} />;
+        return (
+          <Messages
+            {...pageProps}
+            initialConversationId={initialConversationId}
+          />
+        );
 
       case "Profile":
         return <Profile {...pageProps} />;
@@ -198,3 +329,4 @@ function App() {
 }
 
 export default App;
+

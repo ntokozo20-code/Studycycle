@@ -1,13 +1,21 @@
-
-import { useState } from "react";
-import { Search, SlidersHorizontal } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Search } from "lucide-react";
 
 import ProductCard from "../components/ProductCard";
 import SearchBar from "../components/SearchBar";
 import FilterBar from "../components/FilterBar";
+import supabase from "../supabase";
 
-function Browse({ setCurrentPage }) {
+function Browse({
+  setCurrentPage,
+  onProductClick,
+  favoriteIds,
+  onToggleFavorite
+}) {
   const [searchTerm, setSearchTerm] = useState("");
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState("");
 
   const [filters, setFilters] = useState({
     category: "",
@@ -16,75 +24,48 @@ function Browse({ setCurrentPage }) {
     maxPrice: ""
   });
 
-  const products = [
-    {
-      id: 1,
-      name: "Introduction to Programming",
-      price: 180,
-      type: "For Sale",
-      category: "Textbooks",
-      condition: "Like New",
-      seller: "Thabo M.",
-      location: "Vanderbijlpark",
-      image: "https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=600"
-    },
-    {
-      id: 2,
-      name: "Scientific Calculator",
-      price: 120,
-      type: "For Sale",
-      category: "Electronics",
-      condition: "Good",
-      seller: "Lerato K.",
-      location: "Vanderbijlpark",
-      image: "https://images.unsplash.com/photo-1587145820266-a5951ee6f620?w=600"
-    },
-    {
-      id: 3,
-      name: "Academic Writing Guide",
-      price: 80,
-      type: "For Rent",
-      category: "Textbooks",
-      condition: "Good",
-      seller: "Sipho N.",
-      location: "Vanderbijlpark",
-      image: "https://images.unsplash.com/photo-1512820790803-83ca734da794?w=600"
-    },
-    {
-      id: 4,
-      name: "Student Stationery Set",
-      price: 95,
-      type: "For Sale",
-      category: "Stationery",
-      condition: "New",
-      seller: "Amanda P.",
-      location: "Vanderbijlpark",
-      image: "https://images.unsplash.com/photo-1455390582262-044cdead277a?w=600"
-    },
-    {
-      id: 5,
-      name: "Business Management Notes",
-      price: 60,
-      type: "For Sale",
-      category: "Study Notes",
-      condition: "Like New",
-      seller: "Karabo S.",
-      location: "Vanderbijlpark",
-      image: "https://images.unsplash.com/photo-1497633762265-9d179a990aa6?w=600"
-    },
-    {
-      id: 6,
-      name: "Laptop Stand",
-      price: 150,
-      type: "For Rent",
-      category: "Electronics",
-      condition: "Good",
-      seller: "Neo M.",
-      location: "Vanderbijlpark",
-      image: "https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?w=600"
-    }
-  ];
+  // Fetch active listings from Supabase
+  useEffect(() => {
+    const fetchProducts = async () => {
+      setLoading(true);
+      setErrorMessage("");
 
+      const { data, error } = await supabase
+        .from("listings")
+        .select("*")
+        .eq("status", "active")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        console.error("Browse listings error:", error.message);
+        setErrorMessage("Could not load marketplace listings. Please try again.");
+        setLoading(false);
+        return;
+      }
+
+      // Convert database fields into the format ProductCard uses
+      const formattedProducts = (data || []).map((listing) => ({
+        id: listing.id,
+        name: listing.title,
+        price: Number(listing.price),
+        type: listing.listing_type === "sale" ? "For Sale" : "For Rent",
+        rental_period: listing.rental_period,
+        category: listing.category,
+        condition: listing.condition,
+        seller_id: listing.seller_id,
+        seller: "Student",
+        location: listing.location || "Location not specified",
+        image: listing.image_url || ""
+      }));
+
+      setProducts(formattedProducts);
+      setLoading(false);
+    };
+
+    fetchProducts();
+  }, []);
+
+  // Search and filter listings
   const filteredProducts = products.filter((product) => {
     const matchesSearch = product.name
       .toLowerCase()
@@ -113,7 +94,6 @@ function Browse({ setCurrentPage }) {
 
   return (
     <div className="min-h-screen bg-gray-50 px-5 md:px-10 py-8">
-
       <div className="max-w-7xl mx-auto">
 
         {/* Heading */}
@@ -176,18 +156,35 @@ function Browse({ setCurrentPage }) {
           </button>
         </div>
 
-        {/* Products */}
-        {filteredProducts.length > 0 ? (
+        {/* Loading */}
+        {loading ? (
+          <div className="bg-white rounded-2xl p-12 text-center">
+            <p className="text-gray-500">
+              Loading marketplace listings...
+            </p>
+          </div>
+
+        ) : errorMessage ? (
+          <div className="bg-white rounded-2xl p-12 text-center">
+            <p className="text-red-500">{errorMessage}</p>
+          </div>
+
+        ) : filteredProducts.length > 0 ? (
+          /* Products */
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {filteredProducts.map((product) => (
               <ProductCard
                 key={product.id}
                 product={product}
-                onClick={() => setCurrentPage("ProductDetails")}
+                onClick={() => onProductClick(product)}
+                isFavorite={favoriteIds.includes(product.id)}
+                onToggleFavorite={onToggleFavorite}
               />
             ))}
           </div>
+
         ) : (
+          /* Empty State */
           <div className="bg-white rounded-2xl border border-gray-100 p-12 text-center">
             <div className="bg-purple-100 text-purple-600 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
               <Search size={28} />
@@ -209,3 +206,4 @@ function Browse({ setCurrentPage }) {
 }
 
 export default Browse;
+

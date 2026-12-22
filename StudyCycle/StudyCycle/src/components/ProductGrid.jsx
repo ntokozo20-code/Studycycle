@@ -1,7 +1,12 @@
 
 import ProductCard from "./ProductCard";
 
-function ProductGrid({ products, onProductClick }) {
+function ProductGrid({
+  products,
+  onProductClick,
+  favoriteIds,
+  onToggleFavorite
+}) {
   if (!products || products.length === 0) {
     return (
       <div className="bg-white rounded-2xl border border-gray-100 p-10 text-center">
@@ -23,6 +28,8 @@ function ProductGrid({ products, onProductClick }) {
           key={product.id}
           product={product}
           onClick={() => onProductClick(product)}
+          isFavorite={favoriteIds.includes(product.id)}
+          onToggleFavorite={onToggleFavorite}
         />
       ))}
     </div>

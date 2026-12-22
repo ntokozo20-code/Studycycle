@@ -1,68 +1,87 @@
-
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { ArrowRight, BookOpen, TrendingUp } from "lucide-react";
 
 import ProductCard from "../components/ProductCard";
 import CategoryCard from "../components/CatergoryCard";
 import SearchBar from "../components/SearchBar";
 import Button from "../components/Buttons";
+import supabase from "../supabase";
 
-function Home({ setCurrentPage }) {
+function Home({
+  setCurrentPage,
+  onProductClick,
+  favoriteIds,
+  onToggleFavorite
+}) {
   const [searchTerm, setSearchTerm] = useState("");
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState("");
 
   const categories = [
-    { name: "Textbooks", count: 120 },
-    { name: "Stationery", count: 85 },
-    { name: "Electronics", count: 34 },
-    { name: "Study Notes", count: 67 }
+    { name: "Textbooks" },
+    { name: "Stationery" },
+    { name: "Electronics" },
+    { name: "Study Notes" }
   ];
 
-  const products = [
-    {
-      id: 1,
-      name: "Introduction to Programming",
-      price: 180,
-      type: "For Sale",
-      condition: "Like New",
-      seller: "Thabo M.",
-      location: "Vanderbijlpark",
-      image: "https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=600"
-    },
-    {
-      id: 2,
-      name: "Scientific Calculator",
-      price: 120,
-      type: "For Sale",
-      condition: "Good",
-      seller: "Lerato K.",
-      location: "Vanderbijlpark",
-      image: "https://images.unsplash.com/photo-1587145820266-a5951ee6f620?w=600"
-    },
-    {
-      id: 3,
-      name: "Academic Writing Guide",
-      price: 80,
-      type: "For Rent",
-      condition: "Good",
-      seller: "Sipho N.",
-      location: "Vanderbijlpark",
-      image: "https://images.unsplash.com/photo-1512820790803-83ca734da794?w=600"
-    },
-    {
-      id: 4,
-      name: "Student Stationery Set",
-      price: 95,
-      type: "For Sale",
-      condition: "New",
-      seller: "Amanda P.",
-      location: "Vanderbijlpark",
-      image: "https://images.unsplash.com/photo-1455390582262-044cdead277a?w=600"
-    }
-  ];
+  // Fetch recently listed products from Supabase
+  useEffect(() => {
+    const fetchProducts = async () => {
+      setLoading(true);
+      setErrorMessage("");
 
+      const { data, error } = await supabase
+        .from("listings")
+        .select("*")
+        .eq("status", "active")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        console.error("Home listings error:", error.message);
+        setErrorMessage("Could not load marketplace listings.");
+        setLoading(false);
+        return;
+      }
+
+      // Convert database listings into ProductCard format
+      const formattedProducts = (data || []).map((listing) => ({
+        id: listing.id,
+        name: listing.title,
+        price: Number(listing.price),
+        type: listing.listing_type === "sale" ? "For Sale" : "For Rent",
+        rental_period: listing.rental_period,
+        category: listing.category,
+        condition: listing.condition,
+        description: listing.description,
+        seller_id: listing.seller_id,
+        seller: "Student",
+        location: listing.location || "Location not specified",
+        image: listing.image_url || ""
+      }));
+
+      setProducts(formattedProducts);
+      setLoading(false);
+    };
+
+    fetchProducts();
+  }, []);
+
+  // Search products
   const filteredProducts = products.filter((product) =>
     product.name.toLowerCase().includes(searchTerm.toLowerCase())
   );
+
+  // Calculate category counts from real listings
+  const categoriesWithCounts = categories.map((category) => ({
+    ...category,
+    count: products.filter(
+      (product) => product.category === category.name
+    ).length
+  }));
+
+  // Show only the four newest matching products
+  const recentProducts = filteredProducts.slice(0, 4);
 
   return (
     <div className="min-h-screen bg-gray-50 px-5 md:px-10 py-8">
@@ -137,6 +156,7 @@ function Home({ setCurrentPage }) {
             <h2 className="text-xl font-bold text-gray-900">
               Browse Categories
             </h2>
+
             <p className="text-sm text-gray-500 mt-1">
               Find exactly what you need.
             </p>
@@ -151,7 +171,7 @@ function Home({ setCurrentPage }) {
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {categories.map((category) => (
+          {categoriesWithCounts.map((category) => (
             <CategoryCard
               key={category.name}
               category={category}
@@ -167,6 +187,7 @@ function Home({ setCurrentPage }) {
           <div>
             <div className="flex items-center gap-2">
               <TrendingUp size={20} className="text-purple-600" />
+
               <h2 className="text-xl font-bold text-gray-900">
                 Recently Listed
               </h2>
@@ -185,16 +206,31 @@ function Home({ setCurrentPage }) {
           </button>
         </div>
 
-        {filteredProducts.length > 0 ? (
+        {loading ? (
+          <div className="bg-white rounded-2xl p-10 text-center">
+            <p className="text-gray-500">
+              Loading recently listed resources...
+            </p>
+          </div>
+
+        ) : errorMessage ? (
+          <div className="bg-white rounded-2xl p-10 text-center">
+            <p className="text-red-500">{errorMessage}</p>
+          </div>
+
+        ) : recentProducts.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {filteredProducts.map((product) => (
+            {recentProducts.map((product) => (
               <ProductCard
                 key={product.id}
                 product={product}
-                onClick={() => setCurrentPage("ProductDetails")}
+                onClick={() => onProductClick(product)}
+                isFavorite={favoriteIds.includes(product.id)}
+                onToggleFavorite={onToggleFavorite}
               />
             ))}
           </div>
+
         ) : (
           <div className="bg-white rounded-2xl p-10 text-center">
             <p className="text-gray-500">
@@ -209,3 +245,4 @@ function Home({ setCurrentPage }) {
 }
 
 export default Home;
+

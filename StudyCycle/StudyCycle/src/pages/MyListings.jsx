@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Plus, Pencil, Trash2, Package, X } from "lucide-react";
+import { Plus, Pencil, Trash2, Package, X, CalendarDays, Wallet } from "lucide-react";
 
 import Button from "../components/Buttons";
 import supabase from "../supabase";
@@ -11,6 +11,13 @@ function MyListings({ setCurrentPage }) {
 
   const [editingListing, setEditingListing] = useState(null);
   const [saving, setSaving] = useState(false);
+
+  const rentalPeriods = {
+    day: "per day",
+    week: "per week",
+    month: "per month",
+    semester: "per semester"
+  };
 
   // Get the student's listings from Supabase
   const fetchListings = async () => {
@@ -56,7 +63,9 @@ function MyListings({ setCurrentPage }) {
       name: listing.title,
       type: listing.listing_type === "sale" ? "For Sale" : "For Rent",
       price: String(listing.price),
-      location: listing.location || ""
+      location: listing.location || "",
+      rentalPeriod: listing.rental_period || "week",
+      rentalDeposit: String(listing.rental_deposit || 0)
     });
   };
 
@@ -83,6 +92,8 @@ function MyListings({ setCurrentPage }) {
         throw new Error("Please log in again.");
       }
 
+      const isRental = editingListing.type === "For Rent";
+
       const { error } = await supabase
         .from("listings")
         .update({
@@ -91,9 +102,12 @@ function MyListings({ setCurrentPage }) {
           price: Number(editingListing.price),
           category: editingListing.category,
           condition: editingListing.condition,
-          listing_type:
-            editingListing.type === "For Sale" ? "sale" : "rent",
+          listing_type: isRental ? "rent" : "sale",
           location: editingListing.location.trim(),
+          rental_period: isRental ? editingListing.rentalPeriod : null,
+          rental_deposit: isRental
+            ? Number(editingListing.rentalDeposit || 0)
+            : 0,
           status: editingListing.status,
           updated_at: new Date().toISOString()
         })
@@ -183,7 +197,6 @@ function MyListings({ setCurrentPage }) {
 
   return (
     <div className="min-h-screen bg-gray-50 px-5 md:px-10 py-8">
-
       <div className="max-w-7xl mx-auto">
 
         {/* Heading */}
@@ -292,6 +305,21 @@ function MyListings({ setCurrentPage }) {
                     <p className="text-purple-700 font-bold mt-2">
                       R{Number(listing.price).toFixed(2)}
                     </p>
+
+                    {listing.listing_type === "rent" && (
+                      <div className="mt-2 space-y-1">
+                        <p className="text-xs text-gray-500 flex items-center gap-2">
+                          <CalendarDays size={14} className="text-purple-600" />
+                          {rentalPeriods[listing.rental_period] || "Rental period not set"}
+                        </p>
+
+                        <p className="text-xs text-gray-500 flex items-center gap-2">
+                          <Wallet size={14} className="text-purple-600" />
+                          Refundable deposit: R
+                          {Number(listing.rental_deposit || 0).toFixed(2)}
+                        </p>
+                      </div>
+                    )}
                   </div>
 
                   <div>
@@ -382,6 +410,7 @@ function MyListings({ setCurrentPage }) {
 
             <form onSubmit={handleUpdate} className="space-y-5">
 
+              {/* Item Name */}
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-2">
                   Item Name
@@ -397,6 +426,7 @@ function MyListings({ setCurrentPage }) {
                 />
               </div>
 
+              {/* Category and Listing Type */}
               <div className="grid md:grid-cols-2 gap-5">
 
                 <div>
@@ -436,11 +466,14 @@ function MyListings({ setCurrentPage }) {
 
               </div>
 
+              {/* Price and Condition */}
               <div className="grid md:grid-cols-2 gap-5">
 
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    Price (R)
+                    {editingListing.type === "For Rent"
+                      ? "Rental Price (R)"
+                      : "Selling Price (R)"}
                   </label>
 
                   <input
@@ -476,6 +509,54 @@ function MyListings({ setCurrentPage }) {
 
               </div>
 
+              {/* Rental Details */}
+              {editingListing.type === "For Rent" && (
+                <div className="bg-purple-50 border border-purple-100 rounded-2xl p-5 space-y-5">
+
+                  <h3 className="font-semibold text-gray-900">
+                    Rental Information
+                  </h3>
+
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">
+                      Rental Period
+                    </label>
+
+                    <select
+                      name="rentalPeriod"
+                      value={editingListing.rentalPeriod}
+                      onChange={handleChange}
+                      required
+                      className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:border-purple-500 bg-white"
+                    >
+                      <option value="day">Per Day</option>
+                      <option value="week">Per Week</option>
+                      <option value="month">Per Month</option>
+                      <option value="semester">Per Semester</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">
+                      Refundable Deposit (R)
+                    </label>
+
+                    <input
+                      type="number"
+                      name="rentalDeposit"
+                      value={editingListing.rentalDeposit}
+                      onChange={handleChange}
+                      min="0"
+                      step="0.01"
+                      required
+                      className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:border-purple-500 bg-white"
+                    />
+                  </div>
+
+                </div>
+              )}
+
+              {/* Collection Location */}
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-2">
                   Collection Location
@@ -491,6 +572,7 @@ function MyListings({ setCurrentPage }) {
                 />
               </div>
 
+              {/* Description */}
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-2">
                   Description
@@ -506,6 +588,7 @@ function MyListings({ setCurrentPage }) {
                 />
               </div>
 
+              {/* Availability */}
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-2">
                   Availability
@@ -529,6 +612,7 @@ function MyListings({ setCurrentPage }) {
                 </select>
               </div>
 
+              {/* Buttons */}
               <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-gray-100">
 
                 <Button
