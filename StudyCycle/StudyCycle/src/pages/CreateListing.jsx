@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Upload, ImagePlus } from "lucide-react";
 
 import Button from "../components/Buttons";
+import { uploadListingImage } from "../listingImages";
 import supabase from "../supabase";
 
 function CreateListing({ setCurrentPage }) {
@@ -19,6 +20,16 @@ function CreateListing({ setCurrentPage }) {
 
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState("");
+
+  useEffect(() => {
+    return () => {
+      if (imagePreview) {
+        URL.revokeObjectURL(imagePreview);
+      }
+    };
+  }, [imagePreview]);
 
   const handleChange = (e) => {
     setListing({
@@ -27,11 +38,36 @@ function CreateListing({ setCurrentPage }) {
     });
   };
 
+  const handleImageChange = (e) => {
+    const file = e.target.files?.[0] || null;
+    setMessage("");
+
+    if (file && !file.type.startsWith("image/")) {
+      setImageFile(null);
+      setImagePreview("");
+      setMessage("Please choose an image file.");
+      e.target.value = "";
+      return;
+    }
+
+    if (file && file.size > 5 * 1024 * 1024) {
+      setImageFile(null);
+      setImagePreview("");
+      setMessage("Please choose an image smaller than 5 MB.");
+      e.target.value = "";
+      return;
+    }
+
+    setImageFile(file);
+    setImagePreview(file ? URL.createObjectURL(file) : "");
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
     setLoading(true);
     setMessage("");
+    let uploadedImagePath = null;
 
     try {
       const { data: { user }, error: userError } =
@@ -50,6 +86,14 @@ function CreateListing({ setCurrentPage }) {
         Number(listing.rentalDeposit) < 0
       ) {
         throw new Error("Deposit cannot be negative.");
+      }
+
+      let imageUrl = null;
+
+      if (imageFile) {
+        const uploadedImage = await uploadListingImage(user.id, imageFile);
+        uploadedImagePath = uploadedImage.path;
+        imageUrl = uploadedImage.url;
       }
 
       const { error } = await supabase
@@ -72,10 +116,22 @@ function CreateListing({ setCurrentPage }) {
               ? Number(listing.rentalDeposit || 0)
               : 0,
           location: listing.location.trim(),
+          image_url: imageUrl,
           status: "active"
         });
 
       if (error) {
+        if (uploadedImagePath) {
+          const { error: cleanupError } = await supabase
+            .storage
+            .from("listing-images")
+            .remove([uploadedImagePath]);
+
+          if (cleanupError) {
+            console.error("Could not remove uploaded listing image:", cleanupError.message);
+          }
+        }
+
         throw error;
       }
 
@@ -322,20 +378,32 @@ function CreateListing({ setCurrentPage }) {
             </label>
 
             <label className="border-2 border-dashed border-purple-200 bg-purple-50 rounded-2xl p-8 flex flex-col items-center justify-center cursor-pointer hover:bg-purple-100 transition">
-              <ImagePlus size={35} className="text-purple-600 mb-3" />
+              {imagePreview ? (
+                <img
+                  src={imagePreview}
+                  alt="Selected product preview"
+                  className="w-full max-h-64 object-contain rounded-xl mb-4"
+                />
+              ) : (
+                <ImagePlus size={35} className="text-purple-600 mb-3" />
+              )}
 
               <span className="text-sm font-semibold text-gray-700">
-                Upload an image
+                {imageFile ? "Choose a different image" : "Upload an image"}
               </span>
 
               <span className="text-xs text-gray-400 mt-1">
-                Choose a photo of your item
+                Choose a photo of your item (up to 5 MB)
+              </span>
+              <span className="text-xs text-gray-400 mt-1 text-center">
+                Photo uploads require the Supabase listing-images bucket.
               </span>
 
               <input
                 type="file"
                 accept="image/*"
                 className="hidden"
+                onChange={handleImageChange}
               />
             </label>
           </div>

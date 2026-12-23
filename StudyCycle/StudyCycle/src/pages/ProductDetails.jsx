@@ -153,17 +153,17 @@ function ProductDetails({
         <div className="grid md:grid-cols-2 gap-10">
 
           {/* Product Image */}
-          <div className="bg-white rounded-3xl overflow-hidden border border-gray-100">
-            {product.image ? (
+          <div className="relative h-80 md:h-[500px] bg-purple-50 rounded-3xl overflow-hidden border border-gray-100 flex items-center justify-center">
+            <BookOpen size={90} className="absolute text-purple-300" />
+            {product.image && (
               <img
                 src={product.image}
                 alt={product.name}
+                onError={(event) => {
+                  event.currentTarget.style.display = "none";
+                }}
                 className="w-full h-80 md:h-[500px] object-cover"
               />
-            ) : (
-              <div className="w-full h-80 md:h-[500px] bg-purple-50 flex items-center justify-center">
-                <BookOpen size={90} className="text-purple-300" />
-              </div>
             )}
           </div>
 

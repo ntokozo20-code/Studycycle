@@ -1,4 +1,4 @@
-import { BookOpen, ArrowRight, Recycle } from "lucide-react";
+import { BookOpen, ArrowRight, Clock3, Recycle, Search, Tag } from "lucide-react";
 
 function Welcome({ setCurrentPage }) {
   return (
@@ -26,7 +26,7 @@ function Welcome({ setCurrentPage }) {
 
       {/* Main Content */}
       <main className="flex-1 flex items-center justify-center px-6 py-12">
-        <div className="max-w-5xl w-full grid md:grid-cols-2 gap-12 items-center">
+        <div className="max-w-6xl w-full grid md:grid-cols-2 gap-12 items-center">
 
           {/* Left Side */}
           <div>
@@ -68,34 +68,50 @@ function Welcome({ setCurrentPage }) {
           </div>
 
           {/* Right Side Illustration */}
-          <div className="relative">
-            <div className="bg-purple-200 rounded-[3rem] p-8 md:p-12 rotate-2">
-              <div className="bg-white rounded-3xl p-8 shadow-xl -rotate-2">
-                <div className="flex items-center justify-center bg-purple-100 rounded-2xl h-56">
-                  <BookOpen size={110} className="text-purple-600" />
+          <div className="relative px-2 py-4">
+            <div className="absolute inset-0 rounded-[3rem] bg-purple-200 rotate-2"></div>
+            <div className="relative bg-white rounded-3xl p-5 sm:p-7 shadow-xl border border-purple-100">
+              <div className="flex items-center gap-3 mb-6">
+                <div className="bg-purple-600 text-white p-2.5 rounded-xl">
+                  <BookOpen size={24} />
+                </div>
+                <h3 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-purple-700">
+                  StudyCycle
+                </h3>
+              </div>
+
+              <div className="flex items-center gap-3 rounded-xl bg-gray-50 border border-gray-100 px-4 py-3 text-gray-400">
+                <Search size={17} />
+                <span className="text-sm">Find your next study essential</span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 mt-4">
+                <div className="rounded-2xl border border-purple-100 bg-purple-50 p-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold tracking-wide text-purple-700">FOR RENT</span>
+                    <Clock3 size={17} className="text-purple-500" />
+                  </div>
+                  <div className="mt-4 flex h-16 items-center justify-center rounded-xl bg-white">
+                    <BookOpen size={34} className="text-purple-400" />
+                  </div>
+                  <p className="mt-3 text-sm font-semibold text-gray-800">Textbooks</p>
+                  <p className="mt-1 text-xs text-gray-500">Flexible student rentals</p>
                 </div>
 
-                <div className="mt-6">
-                  <div className="h-4 bg-gray-100 rounded-full w-3/4"></div>
-                  <div className="h-3 bg-gray-100 rounded-full w-1/2 mt-3"></div>
-                </div>
-
-                <div className="flex items-center justify-between mt-6">
-                  <span className="text-sm font-semibold text-gray-700">
-                    Student resources
-                  </span>
-
-                  <span className="bg-green-100 text-green-700 text-xs font-bold px-3 py-2 rounded-full">
-                    Affordable
-                  </span>
+                <div className="rounded-2xl border border-green-100 bg-green-50 p-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold tracking-wide text-green-700">FOR SALE</span>
+                    <Tag size={17} className="text-green-600" />
+                  </div>
+                  <div className="mt-4 flex h-16 items-center justify-center rounded-xl bg-white">
+                    <BookOpen size={34} className="text-green-500" />
+                  </div>
+                  <p className="mt-3 text-sm font-semibold text-gray-800">Study notes</p>
+                  <p className="mt-1 text-xs text-gray-500">Great finds, lower prices</p>
                 </div>
               </div>
             </div>
 
-            <div className="absolute -bottom-5 -left-4 bg-white shadow-lg rounded-2xl px-5 py-4">
-              <p className="text-xs text-gray-400">Smart student shopping</p>
-              <p className="font-bold text-purple-700">Save while you study!</p>
-            </div>
           </div>
 
         </div>

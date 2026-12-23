@@ -1,15 +1,23 @@
-import { Trash2, Minus, Plus } from "lucide-react";
+import { BookOpen, Trash2, Minus, Plus } from "lucide-react";
 
 function CartItem({ item, onRemove, onQuantityChange }) {
   return (
     <div className="flex flex-col sm:flex-row gap-4 bg-white border border-gray-100 rounded-2xl p-4">
 
       {/* Product Image */}
-      <img
-        src={item.image}
-        alt={item.name}
-        className="w-full sm:w-28 h-28 object-cover rounded-xl"
-      />
+      <div className="relative w-full sm:w-28 h-28 bg-purple-50 rounded-xl flex items-center justify-center overflow-hidden">
+        <BookOpen size={36} className="absolute text-purple-300" />
+        {item.image && (
+          <img
+            src={item.image}
+            alt={item.name}
+            onError={(event) => {
+              event.currentTarget.style.display = "none";
+            }}
+            className="relative w-full h-full object-cover"
+          />
+        )}
+      </div>
 
       {/* Product Information */}
       <div className="flex-1">

@@ -1,4 +1,4 @@
-import { Heart, MapPin } from "lucide-react";
+import { BookOpen, Heart, MapPin } from "lucide-react";
 
 function ProductCard({
   product,
@@ -22,11 +22,19 @@ function ProductCard({
     >
       {/* Product Image */}
       <div className="relative h-48 bg-purple-50 overflow-hidden">
-        <img
-          src={product.image}
-          alt={product.name}
-          className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-        />
+        <div className="absolute inset-0 flex items-center justify-center">
+          <BookOpen size={52} className="text-purple-300" />
+        </div>
+        {product.image && (
+          <img
+            src={product.image}
+            alt={product.name}
+            onError={(event) => {
+              event.currentTarget.style.display = "none";
+            }}
+            className="relative w-full h-full object-cover group-hover:scale-105 transition duration-300"
+          />
+        )}
 
         {/* Listing Type */}
         <span className="absolute top-3 left-3 bg-purple-100 text-purple-700 text-xs font-semibold px-3 py-1 rounded-full">

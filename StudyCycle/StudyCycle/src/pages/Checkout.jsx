@@ -35,13 +35,14 @@ function Checkout({
     0
   );
 
-  const hasRentals = cartItems.some(
-    (item) => item.type === "For Rent"
-  );
+  const isRental = (item) =>
+    item.type === "For Rent" || item.listing_type === "rent";
+
+  const hasRentals = cartItems.some(isRental);
 
   const rentalDepositTotal = cartItems.reduce(
     (sum, item) => {
-      if (item.type === "For Rent") {
+      if (isRental(item)) {
         return sum + Number(item.rental_deposit || 0) * item.quantity;
       }
 
@@ -96,6 +97,7 @@ function Checkout({
         quantity: item.quantity
       }));
 
+      // Create the order in Supabase
       const { data: orderId, error: orderError } =
         await supabase.rpc("create_studycycle_order", {
           p_buyer_name: buyerDetails.fullName.trim(),
@@ -110,6 +112,7 @@ function Checkout({
         throw orderError;
       }
 
+      // Fetch the saved order
       const { data: savedOrder, error: fetchError } =
         await supabase
           .from("orders")
@@ -121,9 +124,21 @@ function Checkout({
         throw fetchError;
       }
 
+      // Fetch the actual saved order items
+      const { data: savedItems, error: itemsError } =
+        await supabase
+          .from("order_items")
+          .select("*")
+          .eq("order_id", orderId);
+
+      if (itemsError) {
+        console.error("Could not fetch saved order items:", itemsError);
+      }
+
+      // Use saved database items for the confirmation page
       setCurrentOrder({
         ...savedOrder,
-        items: cartItems
+        items: savedItems?.length ? savedItems : cartItems
       });
 
       setCartItems([]);
@@ -334,7 +349,7 @@ function Checkout({
                         Quantity: {item.quantity}
                       </p>
 
-                      {item.type === "For Rent" && (
+                      {isRental(item) && (
                         <div className="mt-2 space-y-1">
                           <p className="flex items-center gap-1 text-xs text-purple-700">
                             <CalendarDays size={13} />
@@ -343,7 +358,8 @@ function Checkout({
 
                           <p className="flex items-center gap-1 text-xs text-gray-500">
                             <Wallet size={13} />
-                            Deposit: R{Number(item.rental_deposit || 0).toFixed(2)}
+                            Deposit: R
+                            {Number(item.rental_deposit || 0).toFixed(2)}
                           </p>
                         </div>
                       )}
@@ -386,7 +402,8 @@ function Checkout({
 
                 {rentalDepositTotal > 0 && (
                   <p className="mt-3 text-sm font-semibold text-purple-800">
-                    Total refundable deposits: R{rentalDepositTotal.toFixed(2)}
+                    Total refundable deposits: R
+                    {rentalDepositTotal.toFixed(2)}
                   </p>
                 )}
               </div>
@@ -418,3 +435,4 @@ function Checkout({
 }
 
 export default Checkout;
+

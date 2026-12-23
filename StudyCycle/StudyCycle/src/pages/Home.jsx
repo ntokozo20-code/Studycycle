@@ -95,7 +95,7 @@ function Home({
             </p>
 
             <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mt-2">
-              Welcome back!
+              Welcome back
             </h1>
 
             <p className="text-gray-500 mt-2">

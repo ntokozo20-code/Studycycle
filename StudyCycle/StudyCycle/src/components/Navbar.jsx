@@ -72,18 +72,17 @@ function Navbar({ currentPage, setCurrentPage }) {
       </nav>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 flex justify-around items-center py-3 z-50">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 flex items-center gap-1 px-2 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] z-50">
 
-        {navItems
-          .filter((item) => item.name !== "Browse")
-          .map((item) => {
+        {navItems.map((item) => {
             const Icon = item.icon;
 
             return (
               <button
                 key={item.name}
                 onClick={() => setCurrentPage(item.name)}
-                className={`flex flex-col items-center gap-1 text-xs ${
+                aria-current={currentPage === item.name ? "page" : undefined}
+                className={`flex min-w-0 flex-1 flex-col items-center gap-1 text-[10px] sm:text-xs ${
                   currentPage === item.name
                     ? "text-purple-700"
                     : "text-gray-400"

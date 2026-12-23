@@ -7,7 +7,13 @@ import {
   ArrowLeft,
   MessageCircle,
   BookOpen,
-  Tag
+  Tag,
+  Handshake,
+  Check,
+  X,
+  RefreshCw,
+  CalendarDays,
+  Wallet
 } from "lucide-react";
 
 import supabase from "../supabase";
@@ -40,8 +46,14 @@ function Messages({ currentUser, initialConversationId }) {
   const [searchTerm, setSearchTerm] = useState("");
   const [newMessage, setNewMessage] = useState("");
 
+  const [offers, setOffers] = useState([]);
+  const [offerPrice, setOfferPrice] = useState("");
+  const [offerMessage, setOfferMessage] = useState("");
+  const [counterPrice, setCounterPrice] = useState("");
+
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [offerLoading, setOfferLoading] = useState(false);
 
   // Get logged-in student
   useEffect(() => {
@@ -65,7 +77,7 @@ function Messages({ currentUser, initialConversationId }) {
     getUser();
   }, [currentUser]);
 
-  // Load conversations, students, listings and messages
+  // Load conversations and messages
   useEffect(() => {
     if (!user?.id) return;
 
@@ -94,7 +106,6 @@ function Messages({ currentUser, initialConversationId }) {
         return;
       }
 
-      // Get other students
       const studentIds = [
         ...new Set(
           chatData.map((chat) =>
@@ -120,12 +131,9 @@ function Messages({ currentUser, initialConversationId }) {
         studentMap[student.id] = student.full_name || "Student";
       });
 
-      // Get listing information for each conversation
       const listingIds = [
         ...new Set(
-          chatData
-            .map((chat) => chat.listing_id)
-            .filter(Boolean)
+          chatData.map((chat) => chat.listing_id).filter(Boolean)
         )
       ];
 
@@ -134,7 +142,9 @@ function Messages({ currentUser, initialConversationId }) {
       if (listingIds.length > 0) {
         const { data: listings, error: listingError } = await supabase
           .from("listings")
-          .select("id, title, seller_id, listing_type, price, status")
+          .select(
+            "id, title, seller_id, listing_type, price, status, rental_period, rental_deposit"
+          )
           .in("id", listingIds);
 
         if (listingError) {
@@ -146,7 +156,6 @@ function Messages({ currentUser, initialConversationId }) {
         });
       }
 
-      // Load messages
       const conversationIds = chatData.map((chat) => chat.id);
 
       const { data: allMessages, error: messageError } = await supabase
@@ -174,7 +183,6 @@ function Messages({ currentUser, initialConversationId }) {
         });
       });
 
-      // Format conversations
       const formattedConversations = chatData.map((chat) => {
         const otherStudentId =
           chat.participant_one === user.id
@@ -192,21 +200,21 @@ function Messages({ currentUser, initialConversationId }) {
 
         return {
           id: chat.id,
+          listingId: chat.listing_id,
           name: studentMap[otherStudentId] || "Student",
-          image: null,
-          online: false,
 
           listingTitle: listing?.title || "Marketplace conversation",
           listingType: listing?.listing_type || "",
           listingPrice: listing?.price ?? null,
           listingStatus: listing?.status || "",
+          rentalPeriod: listing?.rental_period || "",
+          rentalDeposit: listing?.rental_deposit || 0,
 
           myRole: isSeller ? "Seller" : "Buyer",
           otherRole: isSeller ? "Buyer" : "Seller",
 
           time: lastMessage?.time || formatTime(chat.created_at),
-          lastMessage: lastMessage?.text || "Start a conversation",
-          unread: 0
+          lastMessage: lastMessage?.text || "Start a conversation"
         };
       });
 
@@ -214,13 +222,11 @@ function Messages({ currentUser, initialConversationId }) {
       setChatMessages(messageMap);
 
       setSelectedChat((previous) => {
-        const requestedConversation = formattedConversations.find(
+        const requested = formattedConversations.find(
           (chat) => chat.id === initialConversationId
         );
 
-        if (requestedConversation) {
-          return requestedConversation.id;
-        }
+        if (requested) return requested.id;
 
         if (
           previous &&
@@ -248,6 +254,31 @@ function Messages({ currentUser, initialConversationId }) {
     chat.name.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  // Load offers for selected conversation
+  const loadOffers = async () => {
+    if (!selectedChat) {
+      setOffers([]);
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from("offers")
+      .select("*")
+      .eq("conversation_id", selectedChat)
+      .order("created_at", { ascending: true });
+
+    if (error) {
+      console.error("Offers loading error:", error.message);
+      return;
+    }
+
+    setOffers(data || []);
+  };
+
+  useEffect(() => {
+    loadOffers();
+  }, [selectedChat]);
+
   // Send message
   const sendMessage = async (e) => {
     e.preventDefault();
@@ -271,7 +302,6 @@ function Messages({ currentUser, initialConversationId }) {
       .single();
 
     if (error) {
-      console.error("Message sending error:", error.message);
       alert(error.message);
       setSending(false);
       return;
@@ -308,12 +338,108 @@ function Messages({ currentUser, initialConversationId }) {
     setSending(false);
   };
 
+  // Make an offer or counteroffer
+  const makeOffer = async (offerId = null) => {
+    const amount = Number(offerId ? counterPrice : offerPrice);
+
+    if (!amount || amount <= 0 || offerLoading || !activeConversation) {
+      alert("Please enter a valid offer amount.");
+      return;
+    }
+
+    setOfferLoading(true);
+
+    let result;
+
+    if (offerId) {
+      result = await supabase.rpc("respond_to_studycycle_offer", {
+        p_offer_id: offerId,
+        p_action: "counter",
+        p_counter_price: amount,
+        p_message: offerMessage.trim() || null
+      });
+    } else {
+      const { data: sellerId, error: userError } = await supabase
+        .from("listings")
+        .select("seller_id")
+        .eq("id", activeConversation.listingId)
+        .single();
+
+      if (userError) {
+        alert(userError.message);
+        setOfferLoading(false);
+        return;
+      }
+
+      result = await supabase
+        .from("offers")
+        .insert({
+          conversation_id: selectedChat,
+          listing_id: activeConversation.listingId,
+          buyer_id: user.id,
+          seller_id: sellerId.seller_id,
+          offered_by: user.id,
+          offered_price: amount,
+          message: offerMessage.trim() || null
+        });
+    }
+
+    if (result.error) {
+      alert(result.error.message);
+      setOfferLoading(false);
+      return;
+    }
+
+    setOfferPrice("");
+    setCounterPrice("");
+    setOfferMessage("");
+
+    await loadOffers();
+
+    setOfferLoading(false);
+  };
+
+  // Accept or reject an offer
+  const respondToOffer = async (offerId, action) => {
+    if (offerLoading) return;
+
+    setOfferLoading(true);
+
+    const { error } = await supabase.rpc(
+      "respond_to_studycycle_offer",
+      {
+        p_offer_id: offerId,
+        p_action: action,
+        p_counter_price: null,
+        p_message: null
+      }
+    );
+
+    if (error) {
+      alert(error.message);
+    } else {
+      await loadOffers();
+    }
+
+    setOfferLoading(false);
+  };
+
+  const formatOfferStatus = (status) => {
+    const labels = {
+      pending: "Awaiting response",
+      accepted: "Accepted",
+      rejected: "Rejected",
+      countered: "Counteroffer made",
+      withdrawn: "Withdrawn"
+    };
+
+    return labels[status] || status;
+  };
+
   return (
     <div className="min-h-screen bg-gray-50 px-4 md:px-10 py-6">
-
       <div className="max-w-7xl mx-auto">
 
-        {/* Heading */}
         <div className="mb-6">
           <p className="text-purple-600 text-sm font-semibold">
             STUDYCYCLE COMMUNITY
@@ -328,21 +454,17 @@ function Messages({ currentUser, initialConversationId }) {
           </p>
         </div>
 
-        {/* Chat Layout */}
-        <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden grid md:grid-cols-3 h-[650px]">
+        <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden grid md:grid-cols-3 h-[calc(100dvh-220px)] min-h-[420px] md:h-[650px]">
 
-          {/* Conversations List */}
-          <div
-            className={`border-r border-gray-100 flex flex-col ${
-              selectedChat ? "hidden md:flex" : "flex"
-            }`}
-          >
+          {/* Conversations */}
+          <div className={`border-r border-gray-100 flex flex-col ${
+            selectedChat ? "hidden md:flex" : "flex"
+          }`}>
             <div className="p-4 border-b border-gray-100">
               <div className="flex items-center gap-2 bg-gray-50 rounded-xl px-3 py-3">
                 <Search size={18} className="text-gray-400" />
 
                 <input
-                  type="text"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   placeholder="Search conversations..."
@@ -352,7 +474,6 @@ function Messages({ currentUser, initialConversationId }) {
             </div>
 
             <div className="overflow-y-auto">
-
               {loading ? (
                 <p className="text-center text-gray-400 text-sm p-6">
                   Loading conversations...
@@ -362,39 +483,23 @@ function Messages({ currentUser, initialConversationId }) {
                   <button
                     key={chat.id}
                     onClick={() => setSelectedChat(chat.id)}
-                    className={`w-full text-left p-4 border-b border-gray-50 hover:bg-purple-50 transition ${
+                    className={`w-full text-left p-4 border-b border-gray-50 hover:bg-purple-50 ${
                       selectedChat === chat.id ? "bg-purple-50" : ""
                     }`}
                   >
                     <div className="flex items-center gap-3">
-                      <div className="w-11 h-11 rounded-full bg-purple-100 text-purple-700 flex items-center justify-center font-semibold text-sm shrink-0">
+                      <div className="w-11 h-11 rounded-full bg-purple-100 text-purple-700 flex items-center justify-center font-semibold text-sm">
                         {getInitials(chat.name)}
                       </div>
 
                       <div className="flex-1 min-w-0">
-                        <div className="flex justify-between gap-2">
-                          <h3 className="font-semibold text-gray-900 text-sm truncate">
-                            {chat.name}
-                          </h3>
+                        <h3 className="font-semibold text-gray-900 text-sm truncate">
+                          {chat.name}
+                        </h3>
 
-                          <span className="text-[10px] text-gray-400 shrink-0">
-                            {chat.time}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center gap-2 mt-1">
-                          <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
-                            chat.myRole === "Seller"
-                              ? "bg-purple-100 text-purple-700"
-                              : "bg-blue-100 text-blue-700"
-                          }`}>
-                            You: {chat.myRole}
-                          </span>
-
-                          <span className="text-xs text-gray-400 truncate">
-                            {chat.listingTitle}
-                          </span>
-                        </div>
+                        <span className="text-[10px] text-purple-700">
+                          You: {chat.myRole}
+                        </span>
 
                         <p className="text-xs text-gray-500 truncate mt-1">
                           {chat.lastMessage}
@@ -405,38 +510,24 @@ function Messages({ currentUser, initialConversationId }) {
                 ))
               ) : (
                 <div className="text-center p-8">
-                  <MessageCircle
-                    size={35}
-                    className="mx-auto text-purple-300"
-                  />
-
+                  <MessageCircle size={35} className="mx-auto text-purple-300" />
                   <p className="font-semibold text-gray-800 mt-3">
                     No conversations yet
                   </p>
-
-                  <p className="text-xs text-gray-400 mt-2">
-                    Contact a seller to start chatting.
-                  </p>
                 </div>
               )}
-
             </div>
           </div>
 
-          {/* Active Chat */}
-          <div
-            className={`md:col-span-2 flex flex-col ${
-              selectedChat ? "flex" : "hidden md:flex"
-            }`}
-          >
-
+          {/* Active conversation */}
+          <div className={`md:col-span-2 flex flex-col ${
+            selectedChat ? "flex" : "hidden md:flex"
+          }`}>
             {activeConversation ? (
               <>
-
-                {/* Chat Header */}
+                {/* Header */}
                 <div className="p-4 border-b border-gray-100 flex items-center justify-between">
                   <div className="flex items-center gap-3">
-
                     <button
                       onClick={() => setSelectedChat(null)}
                       className="md:hidden text-gray-500"
@@ -453,30 +544,16 @@ function Messages({ currentUser, initialConversationId }) {
                         {activeConversation.name}
                       </h3>
 
-                      <div className="flex items-center gap-2 mt-1">
-                        <span className="text-xs text-gray-500">
-                          {activeConversation.otherRole}
-                        </span>
-
-                        <span className="text-gray-300">•</span>
-
-                        <span className="text-xs text-purple-600 font-semibold">
-                          You are the {activeConversation.myRole.toLowerCase()}
-                        </span>
-                      </div>
+                      <p className="text-xs text-purple-600 mt-1">
+                        You are the {activeConversation.myRole.toLowerCase()}
+                      </p>
                     </div>
-
                   </div>
 
-                  <button
-                    type="button"
-                    className="text-gray-400 hover:text-purple-600"
-                  >
-                    <MoreVertical size={20} />
-                  </button>
+                  <MoreVertical size={20} className="text-gray-400" />
                 </div>
 
-                {/* Listing Information */}
+                {/* Listing information */}
                 <div className="px-5 py-4 bg-purple-50 border-b border-purple-100">
                   <div className="flex items-center gap-3">
                     <div className="bg-white rounded-xl p-3 text-purple-600">
@@ -485,7 +562,9 @@ function Messages({ currentUser, initialConversationId }) {
 
                     <div className="flex-1 min-w-0">
                       <p className="text-[10px] font-semibold text-purple-600 uppercase">
-                        Discussing this listing
+                        {activeConversation.listingType === "rent"
+                          ? "Rental Discussion"
+                          : "Sale Discussion"}
                       </p>
 
                       <h4 className="text-sm font-semibold text-gray-900 truncate mt-1">
@@ -493,81 +572,213 @@ function Messages({ currentUser, initialConversationId }) {
                       </h4>
 
                       <div className="flex items-center gap-2 mt-1">
-                        {activeConversation.listingType && (
-                          <span className="text-xs text-gray-500">
-                            {activeConversation.listingType === "rent"
-                              ? "For Rent"
-                              : activeConversation.listingType === "sale"
-                              ? "For Sale"
-                              : activeConversation.listingType}
-                          </span>
-                        )}
+                        <span className="text-xs text-gray-500">
+                          {activeConversation.listingType === "rent"
+                            ? "For Rent"
+                            : "For Sale"}
+                        </span>
 
-                        {activeConversation.listingPrice !== null && (
-                          <span className="text-xs font-semibold text-purple-700">
-                            R{Number(activeConversation.listingPrice).toFixed(2)}
-                          </span>
-                        )}
-
-                        {activeConversation.listingStatus && (
-                          <span className="text-xs text-gray-400">
-                            • {activeConversation.listingStatus}
-                          </span>
-                        )}
+                        <span className="text-xs font-semibold text-purple-700">
+                          R{Number(activeConversation.listingPrice || 0).toFixed(2)}
+                          {activeConversation.listingType === "rent" &&
+                            ` / ${activeConversation.rentalPeriod || "rental period"}`}
+                        </span>
                       </div>
+
+                      {activeConversation.listingType === "rent" && (
+                        <div className="mt-3 rounded-xl bg-white p-3 space-y-2">
+                          <p className="flex items-center gap-2 text-xs text-gray-600">
+                            <CalendarDays size={14} className="text-purple-600" />
+                            Rental period: {activeConversation.rentalPeriod || "To be arranged"}
+                          </p>
+
+                          <p className="flex items-center gap-2 text-xs text-gray-600">
+                            <Wallet size={14} className="text-purple-600" />
+                            Refundable deposit: R
+                            {Number(activeConversation.rentalDeposit || 0).toFixed(2)}
+                          </p>
+
+                          <p className="text-xs text-purple-700">
+                            Discuss rental dates, collection and return arrangements in this chat.
+                          </p>
+                        </div>
+                      )}
                     </div>
 
-                    <Tag size={20} className="text-purple-400 shrink-0" />
+                    <Tag size={20} className="text-purple-400" />
                   </div>
                 </div>
 
-                {/* Messages */}
+                {/* Messages and offers */}
                 <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-gray-50">
 
-                  {messages.length > 0 ? (
-                    messages.map((message) => (
-                      <div
-                        key={message.id}
-                        className={`flex ${
-                          message.sender === "me"
-                            ? "justify-end"
-                            : "justify-start"
-                        }`}
-                      >
-                        <div
-                          className={`max-w-[80%] rounded-2xl px-4 py-3 ${
-                            message.sender === "me"
-                              ? "bg-purple-600 text-white rounded-br-sm"
-                              : "bg-white text-gray-700 border border-gray-100 rounded-bl-sm"
-                          }`}
-                        >
-                          <p className="text-sm break-words">
-                            {message.text}
-                          </p>
+                  {messages.map((message) => (
+                    <div
+                      key={message.id}
+                      className={`flex ${
+                        message.sender === "me"
+                          ? "justify-end"
+                          : "justify-start"
+                      }`}
+                    >
+                      <div className={`max-w-[80%] rounded-2xl px-4 py-3 ${
+                        message.sender === "me"
+                          ? "bg-purple-600 text-white rounded-br-sm"
+                          : "bg-white text-gray-700 border border-gray-100 rounded-bl-sm"
+                      }`}>
+                        <p className="text-sm break-words">
+                          {message.text}
+                        </p>
 
-                          <p
-                            className={`text-[10px] mt-2 ${
-                              message.sender === "me"
-                                ? "text-purple-200"
-                                : "text-gray-400"
-                            }`}
-                          >
-                            {message.time}
-                          </p>
+                        <p className="text-[10px] mt-2 opacity-70">
+                          {message.time}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+
+                  {/* Offer history */}
+                  {offers.map((offer) => {
+                    const isMyOffer = offer.offered_by === user.id;
+
+                    return (
+                      <div key={offer.id} className="flex justify-center">
+                        <div className="w-full max-w-sm bg-white border border-purple-100 rounded-2xl p-4 shadow-sm">
+
+                          <div className="flex items-center gap-2 text-purple-600">
+                            <Handshake size={18} />
+                            <span className="text-xs font-semibold uppercase">
+                              {isMyOffer ? "Your offer" : "Received offer"}
+                            </span>
+                          </div>
+
+                          <h3 className="text-2xl font-bold text-gray-900 mt-2">
+                            R{Number(offer.offered_price).toFixed(2)}
+                          </h3>
+
+                          {offer.message && (
+                            <p className="text-sm text-gray-500 mt-2">
+                              {offer.message}
+                            </p>
+                          )}
+
+                          <div className="mt-3">
+                            <span className={`text-xs font-semibold px-3 py-1 rounded-full ${
+                              offer.status === "accepted"
+                                ? "bg-green-100 text-green-700"
+                                : offer.status === "rejected"
+                                ? "bg-red-100 text-red-700"
+                                : "bg-yellow-100 text-yellow-700"
+                            }`}>
+                              {formatOfferStatus(offer.status)}
+                            </span>
+                          </div>
+
+                          {offer.status === "pending" && !isMyOffer && (
+                            <div className="mt-4 space-y-3">
+
+                              <div className="flex gap-2">
+                                <button
+                                  onClick={() => respondToOffer(offer.id, "accept")}
+                                  disabled={offerLoading}
+                                  className="flex-1 flex items-center justify-center gap-2 bg-green-600 text-white rounded-xl py-2 text-sm hover:bg-green-700 disabled:opacity-50"
+                                >
+                                  <Check size={16} />
+                                  Accept
+                                </button>
+
+                                <button
+                                  onClick={() => respondToOffer(offer.id, "reject")}
+                                  disabled={offerLoading}
+                                  className="flex-1 flex items-center justify-center gap-2 bg-red-50 text-red-600 rounded-xl py-2 text-sm hover:bg-red-100 disabled:opacity-50"
+                                >
+                                  <X size={16} />
+                                  Reject
+                                </button>
+                              </div>
+
+                              <div>
+                                <label className="text-xs font-semibold text-gray-600">
+                                  Counteroffer amount (R)
+                                </label>
+
+                                <input
+                                  type="number"
+                                  min="1"
+                                  step="0.01"
+                                  value={counterPrice}
+                                  onChange={(e) => setCounterPrice(e.target.value)}
+                                  placeholder="Enter another price"
+                                  className="w-full border border-gray-200 rounded-xl px-3 py-2 mt-1 text-sm outline-none focus:ring-2 focus:ring-purple-100"
+                                />
+
+                                <button
+                                  onClick={() => makeOffer(offer.id)}
+                                  disabled={offerLoading || !counterPrice}
+                                  className="w-full mt-2 flex items-center justify-center gap-2 bg-purple-600 text-white rounded-xl py-2 text-sm hover:bg-purple-700 disabled:opacity-50"
+                                >
+                                  <RefreshCw size={15} />
+                                  Send Counteroffer
+                                </button>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       </div>
-                    ))
-                  ) : (
-                    <div className="h-full flex items-center justify-center text-center">
-                      <p className="text-sm text-gray-400">
-                        No messages yet. Say hello!
-                      </p>
-                    </div>
-                  )}
+                    );
+                  })}
 
                 </div>
 
-                {/* Message Input */}
+                {/* Make offer */}
+                {activeConversation.myRole === "Buyer" &&
+                  activeConversation.listingStatus === "active" &&
+                  !offers.some((offer) => offer.status === "pending") && (
+                    <div className="p-4 border-t border-gray-100 bg-white">
+                      <div className="flex items-center gap-2 mb-3">
+                        <Handshake size={18} className="text-purple-600" />
+                        <h3 className="text-sm font-semibold text-gray-800">
+                          {activeConversation.listingType === "rent"
+                            ? "Make a rental offer"
+                            : "Make an offer"}
+                        </h3>
+                      </div>
+
+                      <div className="flex gap-2">
+                        <input
+                          type="number"
+                          min="1"
+                          step="0.01"
+                          value={offerPrice}
+                          onChange={(e) => setOfferPrice(e.target.value)}
+                          placeholder="Offer amount (R)"
+                          className="flex-1 min-w-0 border border-gray-200 rounded-xl px-3 py-3 text-sm outline-none focus:ring-2 focus:ring-purple-100"
+                        />
+
+                        <button
+                          onClick={() => makeOffer()}
+                          disabled={offerLoading || !offerPrice}
+                          className="bg-purple-600 text-white px-4 rounded-xl text-sm font-semibold hover:bg-purple-700 disabled:opacity-50"
+                        >
+                          Send Offer
+                        </button>
+                      </div>
+
+                      <input
+                        type="text"
+                        value={offerMessage}
+                        onChange={(e) => setOfferMessage(e.target.value)}
+                        placeholder={
+                          activeConversation.listingType === "rent"
+                            ? "Add a rental message (optional)"
+                            : "Add a message (optional)"
+                        }
+                        className="w-full mt-2 border border-gray-200 rounded-xl px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-purple-100"
+                      />
+                    </div>
+                  )}
+
+                {/* Normal message input */}
                 <form
                   onSubmit={sendMessage}
                   className="p-4 border-t border-gray-100 flex items-center gap-3"
@@ -584,27 +795,27 @@ function Messages({ currentUser, initialConversationId }) {
                     type="text"
                     value={newMessage}
                     onChange={(e) => setNewMessage(e.target.value)}
-                    placeholder="Write a message..."
+                    placeholder={
+                      activeConversation.listingType === "rent"
+                        ? "Discuss rental dates, collection or returns..."
+                        : "Write a message..."
+                    }
                     className="flex-1 bg-gray-50 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-purple-100"
                   />
 
                   <button
                     type="submit"
                     disabled={sending || !newMessage.trim()}
-                    className="bg-purple-600 text-white p-3 rounded-xl hover:bg-purple-700 transition disabled:opacity-50"
+                    className="bg-purple-600 text-white p-3 rounded-xl hover:bg-purple-700 disabled:opacity-50"
                   >
                     <Send size={19} />
                   </button>
                 </form>
-
               </>
             ) : (
               <div className="flex-1 flex items-center justify-center text-center p-8">
                 <div>
-                  <MessageCircle
-                    size={45}
-                    className="mx-auto text-purple-300"
-                  />
+                  <MessageCircle size={45} className="mx-auto text-purple-300" />
 
                   <h2 className="font-bold text-gray-900 text-lg mt-4">
                     Select a conversation
@@ -616,9 +827,7 @@ function Messages({ currentUser, initialConversationId }) {
                 </div>
               </div>
             )}
-
           </div>
-
         </div>
       </div>
     </div>

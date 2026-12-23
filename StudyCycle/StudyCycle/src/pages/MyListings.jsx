@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
-import { Plus, Pencil, Trash2, Package, X, CalendarDays, Wallet } from "lucide-react";
+import { Plus, Pencil, Trash2, Package, X, CalendarDays, Wallet, ImagePlus } from "lucide-react";
 
 import Button from "../components/Buttons";
+import { uploadListingImage } from "../listingImages";
 import supabase from "../supabase";
 
 function MyListings({ setCurrentPage }) {
@@ -11,6 +12,16 @@ function MyListings({ setCurrentPage }) {
 
   const [editingListing, setEditingListing] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [editingImageFile, setEditingImageFile] = useState(null);
+  const [editingImagePreview, setEditingImagePreview] = useState("");
+
+  useEffect(() => {
+    return () => {
+      if (editingImagePreview.startsWith("blob:")) {
+        URL.revokeObjectURL(editingImagePreview);
+      }
+    };
+  }, [editingImagePreview]);
 
   const rentalPeriods = {
     day: "per day",
@@ -58,6 +69,8 @@ function MyListings({ setCurrentPage }) {
 
   // Open the edit form
   const handleEdit = (listing) => {
+    setEditingImageFile(null);
+    setEditingImagePreview(listing.image_url || "");
     setEditingListing({
       ...listing,
       name: listing.title,
@@ -67,6 +80,36 @@ function MyListings({ setCurrentPage }) {
       rentalPeriod: listing.rental_period || "week",
       rentalDeposit: String(listing.rental_deposit || 0)
     });
+  };
+
+  const closeEdit = () => {
+    setEditingListing(null);
+    setEditingImageFile(null);
+    setEditingImagePreview("");
+  };
+
+  const handleEditImageChange = (e) => {
+    const file = e.target.files?.[0] || null;
+    setMessage("");
+
+    if (file && !file.type.startsWith("image/")) {
+      setEditingImageFile(null);
+      setEditingImagePreview(editingListing.image_url || "");
+      setMessage("Please choose an image file.");
+      e.target.value = "";
+      return;
+    }
+
+    if (file && file.size > 5 * 1024 * 1024) {
+      setEditingImageFile(null);
+      setEditingImagePreview(editingListing.image_url || "");
+      setMessage("Please choose an image smaller than 5 MB.");
+      e.target.value = "";
+      return;
+    }
+
+    setEditingImageFile(file);
+    setEditingImagePreview(file ? URL.createObjectURL(file) : editingListing.image_url || "");
   };
 
   // Update the form fields
@@ -83,6 +126,7 @@ function MyListings({ setCurrentPage }) {
 
     setSaving(true);
     setMessage("");
+    let uploadedImagePath = null;
 
     try {
       const { data: { user }, error: userError } =
@@ -93,6 +137,13 @@ function MyListings({ setCurrentPage }) {
       }
 
       const isRental = editingListing.type === "For Rent";
+      let imageUrl = editingListing.image_url || null;
+
+      if (editingImageFile) {
+        const uploadedImage = await uploadListingImage(user.id, editingImageFile);
+        uploadedImagePath = uploadedImage.path;
+        imageUrl = uploadedImage.url;
+      }
 
       const { error } = await supabase
         .from("listings")
@@ -108,6 +159,7 @@ function MyListings({ setCurrentPage }) {
           rental_deposit: isRental
             ? Number(editingListing.rentalDeposit || 0)
             : 0,
+          image_url: imageUrl,
           status: editingListing.status,
           updated_at: new Date().toISOString()
         })
@@ -115,10 +167,20 @@ function MyListings({ setCurrentPage }) {
         .eq("seller_id", user.id);
 
       if (error) {
+        if (uploadedImagePath) {
+          const { error: cleanupError } = await supabase.storage
+            .from("listing-images")
+            .remove([uploadedImagePath]);
+
+          if (cleanupError) {
+            console.error("Could not remove uploaded listing image:", cleanupError.message);
+          }
+        }
+
         throw error;
       }
 
-      setEditingListing(null);
+      closeEdit();
       await fetchListings();
 
     } catch (error) {
@@ -278,15 +340,17 @@ function MyListings({ setCurrentPage }) {
                   className="p-5 flex flex-col sm:flex-row sm:items-center gap-5"
                 >
 
-                  <div className="w-full sm:w-24 h-24 bg-purple-50 rounded-xl flex items-center justify-center overflow-hidden">
-                    {listing.image_url ? (
+                  <div className="relative w-full sm:w-24 h-24 bg-purple-50 rounded-xl flex items-center justify-center overflow-hidden">
+                    <Package size={32} className="absolute text-purple-400" />
+                    {listing.image_url && (
                       <img
                         src={listing.image_url}
                         alt={listing.title}
-                        className="w-full h-full object-cover"
+                        onError={(event) => {
+                          event.currentTarget.style.display = "none";
+                        }}
+                        className="relative w-full h-full object-cover"
                       />
-                    ) : (
-                      <Package size={32} className="text-purple-400" />
                     )}
                   </div>
 
@@ -400,7 +464,7 @@ function MyListings({ setCurrentPage }) {
 
               <button
                 type="button"
-                onClick={() => setEditingListing(null)}
+                onClick={closeEdit}
                 className="p-2 rounded-full hover:bg-gray-100"
                 aria-label="Close edit form"
               >
@@ -588,6 +652,37 @@ function MyListings({ setCurrentPage }) {
                 />
               </div>
 
+              {/* Product Image */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  Product Image
+                </label>
+
+                <label className="border-2 border-dashed border-purple-200 bg-purple-50 rounded-2xl p-5 flex flex-col items-center justify-center cursor-pointer hover:bg-purple-100 transition">
+                  {editingImagePreview ? (
+                    <img
+                      src={editingImagePreview}
+                      alt="Product image preview"
+                      className="w-full max-h-48 object-contain rounded-xl mb-3"
+                    />
+                  ) : (
+                    <ImagePlus size={32} className="text-purple-600 mb-2" />
+                  )}
+                  <span className="text-sm font-semibold text-gray-700">
+                    Choose a listing image (up to 5 MB)
+                  </span>
+                  <span className="mt-1 text-center text-xs text-gray-400">
+                    Photo uploads require the Supabase listing-images bucket.
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleEditImageChange}
+                  />
+                </label>
+              </div>
+
               {/* Availability */}
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-2">
@@ -626,7 +721,7 @@ function MyListings({ setCurrentPage }) {
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setEditingListing(null)}
+                  onClick={closeEdit}
                 >
                   Cancel
                 </Button>

@@ -311,7 +311,9 @@ function App() {
   );
 
   return (
-    <div className="min-h-screen bg-purple-50/30">
+    <div className={`min-h-screen bg-purple-50/30 ${
+      isAuthenticated ? "pb-20 md:pb-0" : ""
+    }`}>
       {isAuthenticated && (
         <Navbar
           currentPage={currentPage}
@@ -319,7 +321,7 @@ function App() {
         />
       )}
 
-      <main>{pageContent}</main>
+      <main className="min-w-0">{pageContent}</main>
 
       {isAuthenticated && (
         <Footer setCurrentPage={setCurrentPage} />
