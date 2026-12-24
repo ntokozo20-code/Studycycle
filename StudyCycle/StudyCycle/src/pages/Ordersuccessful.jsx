@@ -7,7 +7,7 @@ import {
   Wallet
 } from "lucide-react";
 
-import Button from "../components/Buttons";
+import Button from "../components/buttons";
 
 function OrderSuccess({ setCurrentPage, order }) {
   const items = order?.items || [];

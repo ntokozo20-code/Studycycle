@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Upload, ImagePlus } from "lucide-react";
 
-import Button from "../components/Buttons";
+import Button from "../components/buttons";
 import { uploadListingImage } from "../listingImages";
 import supabase from "../supabase";
 

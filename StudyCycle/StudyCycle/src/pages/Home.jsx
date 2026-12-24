@@ -4,7 +4,7 @@ import { ArrowRight, BookOpen, TrendingUp } from "lucide-react";
 import ProductCard from "../components/ProductCard";
 import CategoryCard from "../components/CatergoryCard";
 import SearchBar from "../components/SearchBar";
-import Button from "../components/Buttons";
+import Button from "../components/buttons";
 import supabase from "../supabase";
 
 function Home({

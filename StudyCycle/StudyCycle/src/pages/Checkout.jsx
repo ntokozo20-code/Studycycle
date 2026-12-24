@@ -9,7 +9,7 @@ import {
   Wallet
 } from "lucide-react";
 
-import Button from "../components/Buttons";
+import Button from "../components/buttons";
 import supabase from "../supabase";
 
 function Checkout({

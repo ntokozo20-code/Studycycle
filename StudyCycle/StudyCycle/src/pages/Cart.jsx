@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 
 import CartItem from "../components/CartItem";
-import Button from "../components/Buttons";
+import Button from "../components/buttons";
 
 function Cart({ setCurrentPage, cartItems, setCartItems }) {
 
